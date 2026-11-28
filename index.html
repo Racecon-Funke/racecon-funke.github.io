@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RACECON Live">
+<title>RACECON Race Monitor</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root { --bg:#0b0d10; --panel:#14171c; --line:#262b33; --ink:#eef0f3; --dim:#8b929c; --acc:#e8202a; }
+  * { box-sizing:border-box; min-width:0; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font:15px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; -webkit-text-size-adjust:100%; }
+  body { display:flex; flex-direction:column; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display:flex; align-items:center; gap:14px; padding:8px 14px; border-bottom:1px solid var(--line); flex:none; }
+  .brand { font-weight:800; letter-spacing:.04em; font-style:italic; font-size:18px; }
+  .brand b { color:var(--acc); }
+  .ev { color:var(--dim); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nowbar { margin-left:auto; display:flex; flex-direction:column; align-items:flex-start; gap:1px; text-align:left; line-height:1.2; padding:5px 12px; max-width:44vw; }
+  .nowbar span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+  #nowTxt { font-weight:700; font-size:13px; } #nextTxt { font-size:12px; color:var(--dim); }
+  #nowTxt .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--acc); margin-right:6px; vertical-align:1px; }
+  .nowbar.flash { border-color:var(--acc); box-shadow:0 0 0 3px #e8202a55; }
+  .clocks { display:flex; gap:16px; font-variant-numeric:tabular-nums; }
+  .clk { text-align:right; line-height:1.15; }
+  .clk span { display:block; font-size:11px; color:var(--dim); }
+  .clk strong { font-size:17px; }
+  button, .btn { font:inherit; font-size:13px; color:var(--ink); background:#1d2128; border:1px solid #333a45; border-radius:9px;
+    padding:7px 11px; min-height:36px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+  button:active, .btn:active { transform:scale(.97); }
+  main { flex:1; display:grid; grid-template-columns:minmax(0, 42fr) minmax(0, 58fr); grid-template-rows:auto minmax(0, 1fr); gap:10px; padding:10px; min-height:0; }
+  .pane { background:var(--panel); border:1px solid var(--line); border-radius:12px; display:flex; flex-direction:column; overflow:hidden; min-height:0; }
+  .pane > h2 { margin:0; display:flex; align-items:center; gap:8px; padding:6px 8px 6px 12px; font-size:13px; font-weight:600; color:var(--dim); border-bottom:1px solid var(--line); flex:none; }
+  .pane > h2 .t { margin-right:auto; display:flex; align-items:center; gap:7px; }
+  .pane > h2 button, .pane > h2 .btn { min-height:30px; padding:4px 9px; font-size:12px; }
+  .live { width:8px; height:8px; border-radius:50%; background:var(--acc); box-shadow:0 0 0 3px #e8202a33; }
+  .body { position:relative; flex:1; min-height:0; }
+  .body iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:#000; }
+  #timing { grid-row:1 / span 2; }
+  #stream .body { flex:none; aspect-ratio:16/9; }
+  #map { min-height:200px; }
+  #mapEl { position:absolute; inset:0; background:#111; }
+  .empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:24px; text-align:center; color:var(--dim); }
+  .empty p { margin:0; max-width:34ch; }
+  .hint { font-size:12px; color:var(--dim); }
+  dialog { background:var(--panel); color:var(--ink); border:1px solid #333a45; border-radius:14px; padding:18px; width:min(560px, 92vw); }
+  dialog::backdrop { background:#000a; }
+  dialog h3 { margin:0 0 12px; font-size:18px; }
+  label.f { display:block; margin:12px 0 4px; font-size:13px; color:var(--dim); }
+  input[type=url], input[type=text] { width:100%; font:inherit; font-size:16px; padding:10px 12px; border-radius:9px; border:1px solid #333a45; background:#0e1013; color:var(--ink); }
+  .row { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  #sched { width:min(900px, 96vw); height:min(88vh, 900px); padding:0; display:none; flex-direction:column; }
+  #sched[open] { display:flex; }
+  .shead { display:flex; align-items:flex-start; gap:10px; padding:16px 16px 8px; }
+  .shead h3 { margin:0; flex:1; } .shead small { display:block; font-size:12px; font-weight:400; color:var(--dim); margin-top:3px; }
+  .tabs { display:flex; gap:6px; padding:4px 16px; overflow-x:auto; flex:none; }
+  .tabs button { border-radius:999px; min-height:34px; flex:none; }
+  .tabs button.on { background:#3a404c; border-color:#58606c; }
+  .slist { overflow:auto; padding:6px 16px 16px; flex:1; }
+  .srow { display:grid; grid-template-columns:64px 64px 112px minmax(0,1fr) 70px; gap:8px; align-items:center; padding:8px 6px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+  .srow.hd { color:var(--dim); font-size:12px; position:sticky; top:0; background:var(--panel); z-index:1; }
+  .srow .de { color:var(--dim); }
+  .srow.prep { color:#6b727c; font-size:13px; padding-block:4px; }
+  .srow.past { opacity:.45; }
+  .srow.now { background:#2a1416; border-radius:8px; border-bottom-color:transparent; }
+  .srow .n { text-align:right; color:var(--dim); font-size:13px; }
+  .cat { font-size:12px; font-weight:600; padding:3px 8px; border-radius:6px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .c-RX1 { background:#0e4a52; color:#7ff3ff; } .c-RX5 { background:#5a1a1c; color:#ff9a9a; }
+  .c-S1 { background:#4a3a2c; color:#ffd9bf; } .c-S2 { background:#2c4a2c; color:#cfeec6; } .c-S3 { background:#2c3a4a; color:#cfe2f6; }
+  .c-FIA, .c-ALL { background:#262b33; color:#c9ced6; } .c-X { background:transparent; color:#6b727c; }
+  @media (max-width:600px) { .srow { grid-template-columns:52px 52px 92px minmax(0,1fr); } .srow .n { display:none; } }
+  .fs:fullscreen, .fs:-webkit-full-screen { border-radius:0; }
+  .leaflet-container { font:inherit; }
+  .leaflet-control-attribution { font-size:10px; }
+  @media (orientation: portrait), (max-width: 820px) {
+    main { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(320px, 1fr) minmax(260px, 40vh); overflow:auto; }
+    #timing { grid-row:2; } #stream { grid-row:1; } #map { grid-row:3; }
+    .ev { display:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">RACE<b>CON</b></div>
+  <div class="ev" id="evTxt">FIA Rallycross World Cup · Ancol, Jakarta · 05.–06.12.2026</div>
+  <button class="nowbar" id="nowBar" title="Zeitplan öffnen"><span id="nowTxt">Zeitplan</span><span id="nextTxt"></span></button>
+  <div class="clocks">
+    <div class="clk"><span>Jakarta</span><strong id="cJkt">--:--:--</strong></div>
+    <div class="clk"><span>Deutschland</span><strong id="cDe">--:--:--</strong></div>
+  </div>
+  <button id="setBtn" aria-label="Einstellungen">⚙︎ Links</button>
+</header>
+
+<main>
+  <section class="pane fs" id="timing">
+    <h2><span class="t">⏱ Live-Timing</span>
+      <button data-reload="timing">↻</button>
+      <a class="btn" id="timingOpen" href="#" target="_blank" rel="noopener">↗ Öffnen</a>
+      <button data-fs="timing">⛶</button></h2>
+    <div class="body" id="timingBody"></div>
+  </section>
+
+  <section class="pane fs" id="stream">
+    <h2><span class="t"><i class="live"></i> Livestream</span>
+      <button data-reload="stream">↻</button>
+      <a class="btn" id="streamOpen" href="#" target="_blank" rel="noopener">↗ YouTube</a>
+      <button data-fs="stream">⛶</button></h2>
+    <div class="body" id="streamBody"></div>
+  </section>
+
+  <section class="pane fs" id="map">
+    <h2><span class="t">🗺 Strecke</span>
+      <button id="layerBtn">Karte</button>
+      <button id="gpxBtn">GPX-Linie laden</button>
+      <button id="centerBtn">⌖</button>
+      <button data-fs="map">⛶</button></h2>
+    <div class="body"><div id="mapEl"></div></div>
+    <input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+  </section>
+</main>
+
+<dialog id="sched">
+  <div class="shead"><h3>Zeitplan <small id="schedVer">Entwurf V2 vom 09.10.2026 – Zeiten können sich noch ändern</small></h3>
+    <button id="schedClose">✕</button></div>
+  <div class="tabs" id="dayTabs"></div>
+  <div class="tabs" id="clsTabs"></div>
+  <div class="slist" id="slist"></div>
+</dialog>
+
+<dialog id="dlg">
+  <h3>Links einstellen</h3>
+  <label class="f" for="inTiming">Live-Timing (Link vom Veranstalter oder Zeitnehmer)</label>
+  <input type="url" id="inTiming" placeholder="https://…" autocomplete="off">
+  <div class="hint">Manche Timing-Seiten erlauben keine Einbettung. Dann bleibt das Feld leer – „↗ Öffnen“ zeigt sie in einem neuen Tab.</div>
+  <label class="f" for="inStream">Livestream (YouTube-Link oder Kanal-ID)</label>
+  <input type="text" id="inStream" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
+  <div class="hint">Leer lassen = automatisch der aktuelle Livestream des offiziellen FIA-Rallycross-Kanals.</div>
+  <div class="row">
+    <button id="dlgReset">Standard</button>
+    <button id="dlgCancel">Abbrechen</button>
+    <button id="dlgSave" class="primary">Übernehmen</button>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const FIA_CHANNEL = "UCFD78OTzB27H5HD4cjMp2JQ";          // offizieller FIA-Rallycross-Kanal (YouTube)
+  const CIRCUIT = [-6.11833, 106.858722];                   // Ancol, Jakarta International E-Prix Circuit
+  const store = { get: k => { try { return localStorage.getItem("rm-" + k) || ""; } catch { return ""; } },
+                  set: (k, v) => { try { localStorage.setItem("rm-" + k, v); } catch {} } };
+
+  // ---- Uhren: Jakarta und Deutschland
+  const fmt = tz => new Intl.DateTimeFormat("de-DE", { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const fJ = fmt("Asia/Jakarta"), fD = fmt("Europe/Berlin");
+  const tick = () => { const d = new Date(); $("cJkt").textContent = fJ.format(d); $("cDe").textContent = fD.format(d); };
+  tick(); setInterval(tick, 1000);
+
+  // ---- Livestream: YouTube-Link, Video-ID oder Kanal-ID in eine Einbettung umwandeln
+  function streamEmbed(s) {
+    s = (s || "").trim();
+    let m;
+    if (!s) return { embed: `https://www.youtube.com/embed/live_stream?channel=${FIA_CHANNEL}&autoplay=1&mute=1&playsinline=1`,
+                     open: `https://www.youtube.com/channel/${FIA_CHANNEL}/live` };
+    if ((m = /^(UC[\w-]{22})$/.exec(s)) || (m = /youtube\.com\/channel\/(UC[\w-]{22})/.exec(s)))
+      return { embed: `https://www.youtube.com/embed/live_stream?channel=${m[1]}&autoplay=1&mute=1&playsinline=1`, open: `https://www.youtube.com/channel/${m[1]}/live` };
+    if ((m = /(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/.exec(s)) || (m = /^([\w-]{11})$/.exec(s)))
+      return { embed: `https://www.youtube.com/embed/${m[1]}?autoplay=1&mute=1&playsinline=1`, open: `https://www.youtube.com/watch?v=${m[1]}` };
+    return { embed: s, open: s };
+  }
+  function frame(body, src, title) {
+    body.innerHTML = "";
+    const f = document.createElement("iframe");
+    f.src = src; f.title = title; f.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
+    f.setAttribute("allowfullscreen", ""); f.referrerPolicy = "strict-origin-when-cross-origin";
+    body.appendChild(f);
+  }
+  function renderStream() {
+    const s = streamEmbed(store.get("stream"));
+    frame($("streamBody"), s.embed, "Livestream"); $("streamOpen").href = s.open;
+  }
+  function renderTiming() {
+    const u = store.get("timing").trim(), b = $("timingBody");
+    $("timingOpen").href = u || "#"; $("timingOpen").style.visibility = u ? "visible" : "hidden";
+    if (!u) {
+      b.innerHTML = `<div class="empty"><p>Noch kein Live-Timing-Link eingetragen.</p>
+        <button id="emptySet">Link einfügen</button>
+        <p class="hint">Den Link gibt es meist beim Veranstalter, in den Team-Unterlagen oder auf fia-rallycross.com während des Events.</p></div>`;
+      $("emptySet").onclick = openDlg; return;
+    }
+    frame(b, u, "Live-Timing");
+  }
+
+  // ---- Einstellungen
+  function openDlg() { $("inTiming").value = store.get("timing"); $("inStream").value = store.get("stream"); $("dlg").showModal(); }
+  $("setBtn").onclick = openDlg;
+  $("dlgCancel").onclick = () => $("dlg").close();
+  $("dlgReset").onclick = () => { $("inStream").value = ""; };
+  $("dlgSave").onclick = () => {
+    store.set("timing", $("inTiming").value.trim()); store.set("stream", $("inStream").value.trim());
+    $("dlg").close(); renderTiming(); renderStream();
+  };
+  document.querySelectorAll("[data-reload]").forEach(b => b.onclick = () => b.dataset.reload === "stream" ? renderStream() : renderTiming());
+  document.querySelectorAll("[data-fs]").forEach(b => b.onclick = () => {
+    const el = $(b.dataset.fs), doc = document;
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc);
+    else (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el);
+    setTimeout(() => map && map.invalidateSize(), 400);
+  });
+
+  // ---- Karte: Satellitenbild der Strecke, optional die eigene GPS-Linie aus einer GPX-Datei
+  let map = null, gpxLine = null, sat, street;
+  if (window.L) {
+    map = L.map("mapEl", { zoomControl: true, attributionControl: true }).setView(CIRCUIT, 17);
+    sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      { maxZoom: 20, maxNativeZoom: 19, attribution: "Bild © Esri, Maxar, Earthstar Geographics" }).addTo(map);
+    street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      { maxZoom: 20, maxNativeZoom: 19, attribution: "© OpenStreetMap-Mitwirkende" });
+    L.circleMarker(CIRCUIT, { radius: 7, color: "#fff", weight: 2, fillColor: "#e8202a", fillOpacity: 1 })
+      .addTo(map).bindTooltip("Ancol Rallycross Circuit", { direction: "top", offset: [0, -8] });
+    new ResizeObserver(() => map.invalidateSize()).observe($("mapEl"));
+    try { const g = store.get("gpx"); if (g) showGpx(g, false); } catch {}
+  } else {
+    $("mapEl").innerHTML = `<div class="empty"><p>Karte konnte nicht geladen werden – Internetverbindung prüfen.</p></div>`;
+  }
+  $("layerBtn").onclick = () => {
+    if (!map) return;
+    if (map.hasLayer(sat)) { map.removeLayer(sat); street.addTo(map); $("layerBtn").textContent = "Satellit"; }
+    else { map.removeLayer(street); sat.addTo(map); $("layerBtn").textContent = "Karte"; }
+  };
+  $("centerBtn").onclick = () => { if (!map) return; gpxLine ? map.fitBounds(gpxLine.getBounds(), { padding: [20, 20] }) : map.setView(CIRCUIT, 17); };
+  $("gpxBtn").onclick = () => $("gpxIn").click();
+  $("gpxIn").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const txt = await f.text(); if (showGpx(txt, true)) store.set("gpx", txt.length < 1500000 ? txt : "");
+    e.target.value = "";
+  };
+  function showGpx(txt, fit) {
+    const pts = [...new DOMParser().parseFromString(txt, "application/xml").getElementsByTagName("trkpt")]
+      .map(p => [parseFloat(p.getAttribute("lat")), parseFloat(p.getAttribute("lon"))]).filter(p => isFinite(p[0]) && isFinite(p[1]));
+    if (pts.length < 2 || !map) return false;
+    if (gpxLine) map.removeLayer(gpxLine);
+    gpxLine = L.polyline(pts, { color: "#ff2a2a", weight: 4, opacity: .95 }).addTo(map);
+    if (fit) map.fitBounds(gpxLine.getBounds(), { padding: [20, 20] });
+    return true;
+  }
+
+  // ---- Zeitplan (Entwurf V2 vom 09.10.2026), Zeiten in Jakarta-Ortszeit (WIB = UTC+7)
+  // [Tag im Dezember, Start, Ende, Klasse, Programmpunkt, Läufe, Runden]  Klasse: RX1 RX5 S1 S2 S3 FIA ALL X(=Streckenpflege/Pause)
+  // Zeitplan kommt aus schedule.json (wird bei Änderungen dort aktualisiert); eingebaute Kopie als Rückfall
+  let S = [];   // kommt aus schedule.json
+  let SVER = "";
+  const CLS = { RX1: "RX1", RX5: "RX5", S1: "Support 1", S2: "Support 2", S3: "Support 3", FIA: "FIA", ALL: "Alle", X: "" };
+  const DAYS = { 1: "Di 01.12.", 2: "Mi 02.12.", 3: "Do 03.12.", 4: "Fr 04.12.", 5: "Sa 05.12.", 6: "So 06.12." };
+  const ts = (d, hm) => { if (!hm) return null; const [h, m] = hm.split(":").map(Number); return Date.UTC(2026, 11, d, h - 7, m); };   // WIB → UTC
+  const mkEV = () => S.map(([d, a, b, c, act, heats, laps]) => ({ d, s: ts(d, a), e: ts(d, b) || (ts(d, a) != null ? ts(d, a) + 60e3 : null), a, c, act, heats, laps }));
+  let EV = mkEV();
+  // alle 2 Minuten nachsehen, ob es einen neuen Zeitplan gibt – das iPad muss dafür nicht neu geladen werden
+  async function pullSchedule(first) {
+    try {
+      const r = await fetch("schedule.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+      const j = await r.json(); if (!j || !Array.isArray(j.events) || !j.events.length) return;
+      const changed = j.version !== SVER || JSON.stringify(j.events) !== JSON.stringify(S);
+      S = j.events; SVER = j.version || SVER; EV = mkEV(); $("schedVer").textContent = SVER + " – Zeiten können sich noch ändern";
+      if (changed && !first) { $("nowBar").classList.add("flash"); setTimeout(() => $("nowBar").classList.remove("flash"), 8000); }
+      updNow(); if ($("sched").open) renderSched();
+    } catch {}
+  }
+  const fDE = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+  const deTime = t => t == null ? "" : fDE.format(new Date(t));
+  let cls = store.get("cls") || "ALL", day = null;
+  const racing = e => !["X", "FIA"].includes(e.c) && e.heats;            // echte Läufe auf der Strecke
+  const mine = e => cls === "ALL" ? true : (e.c === cls || e.c === "ALL");
+  const mmss = ms => { const m = Math.floor(ms / 60000); return m >= 120 ? `${Math.floor(m / 60)} h ${m % 60} min` : m >= 1 ? `${m} min` : `${Math.max(0, Math.floor(ms / 1000))} s`; };
+  function updNow() {
+    const t = Date.now(), list = EV.filter(e => e.s != null && racing(e) && (cls === "ALL" || e.c === cls));
+    const cur = list.find(e => e.s <= t && t < e.e), next = list.find(e => e.s > t);
+    const lab = e => `${CLS[e.c]} ${e.act}`;
+    $("nowTxt").innerHTML = cur ? `<i class="dot"></i>Jetzt: ${lab(cur)}` : (next ? `Als Nächstes: ${lab(next)}` : "Zeitplan");
+    $("nextTxt").textContent = cur ? (next ? `Danach ${lab(next)} · ${next.a} Uhr (DE ${deTime(next.s)})` : "")
+      : (next ? `${DAYS[next.d]} ${next.a} Uhr · DE ${deTime(next.s)} · in ${mmss(next.s - t)}` : "Veranstaltung beendet");
+  }
+  function renderSched() {
+    $("dayTabs").innerHTML = Object.entries(DAYS).map(([k, v]) => `<button data-day="${k}" class="${+k === day ? "on" : ""}">${v}</button>`).join("");
+    $("clsTabs").innerHTML = ["ALL", "RX1", "RX5", "S1", "S2", "S3"].map(k => `<button data-cls="${k}" class="${k === cls ? "on" : ""}">${k === "ALL" ? "Alle Klassen" : CLS[k]}</button>`).join("");
+    const t = Date.now();
+    const rows = EV.filter(e => e.d === day && (cls === "ALL" || mine(e) || e.c === "X" || e.c === "FIA"));
+    $("slist").innerHTML = `<div class="srow hd"><span>Jakarta</span><span>DE</span><span>Klasse</span><span>Programm</span><span class="n">Läufe</span></div>` +
+      rows.map(e => {
+        const st = e.s == null ? "" : t >= e.e ? " past" : t >= e.s ? " now" : "";
+        return `<div class="srow${e.c === "X" ? " prep" : ""}${st}"><span>${e.a || "TBC"}</span>
+          <span class="de">${deTime(e.s)}</span><span class="cat c-${e.c}">${CLS[e.c] || "–"}</span>
+          <span>${e.act}${e.e && e.a && e.e - e.s > 60e3 ? ` <span class="de">bis ${new Intl.DateTimeFormat("de-DE", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).format(new Date(e.e))}</span>` : ""}</span>
+          <span class="n">${e.heats ? `${e.heats}× · ${e.laps} Rd.` : ""}</span></div>`;
+      }).join("");
+    const n = $("slist").querySelector(".now") || [...$("slist").querySelectorAll(".srow:not(.past):not(.hd)")][0];
+    if (n) n.scrollIntoView({ block: "center" });
+  }
+  function openSched() {
+    const t = Date.now(), up = EV.find(e => e.s != null && e.e > t);
+    day = up ? up.d : 6; if (day < 4 && t < ts(4, "00:00")) day = 4;
+    $("sched").showModal(); renderSched();
+  }
+  $("nowBar").onclick = openSched;
+  $("schedClose").onclick = () => $("sched").close();
+  $("dayTabs").onclick = e => { const b = e.target.closest("button"); if (b) { day = +b.dataset.day; renderSched(); } };
+  $("clsTabs").onclick = e => { const b = e.target.closest("button"); if (b) { cls = b.dataset.cls; store.set("cls", cls); renderSched(); updNow(); } };
+  updNow(); setInterval(updNow, 1000);
+  pullSchedule(true); setInterval(pullSchedule, 120000);
+
+  renderTiming(); renderStream();
+}
+</script>
+</body>
+</html>
