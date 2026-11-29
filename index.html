@@ -747,7 +747,7 @@
 // ---- Probelauf: simulierte Zeitentabelle und Aufzeichnung im Stream-Fenster
 {
   const $ = id => document.getElementById(id);
-  const REPLAY = "To48Sm3vEUs";   // World RX Höljes 2025, Finale (Aufzeichnung)
+  const REPLAY = "0-uVyULHFDY";   // World RX Nyirád (Ungarn) 2025, Finale (Aufzeichnung)
   const COL = { 0: "#e8202a", 1: "#29d3ff", 2: "#ffd400" };
   let tick = null, box = null;
   const f = s => s ? s.toFixed(3).replace(".", ",") : "–";
@@ -769,7 +769,7 @@
     const fr = document.createElement("iframe");
     fr.src = `https://www.youtube.com/embed/${REPLAY}?autoplay=1&mute=1&playsinline=1&start=30`; fr.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
     fr.setAttribute("allowfullscreen", ""); fr.title = "Probelauf"; sb.appendChild(fr);
-    const lab = document.createElement("div"); lab.className = "simLab"; lab.textContent = "Probelauf · Aufzeichnung World RX Höljes 2025"; sb.appendChild(lab);
+    const lab = document.createElement("div"); lab.className = "simLab"; lab.textContent = "Probelauf · Aufzeichnung World RX Ungarn 2025"; sb.appendChild(lab);
     clearInterval(tick); tick = setInterval(render, 300); render();
   };
   window.rmDemoStop = () => {
