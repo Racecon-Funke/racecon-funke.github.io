@@ -133,6 +133,7 @@
     .simRow span:nth-child(5) { display:none; }
     .hp { padding:5px 9px; font-size:12px; }
     #soon { font-size:13px; padding:6px 8px; } #soon .ssub { display:none; }
+    #langBtn { width:40px; padding:0; justify-content:center; }
     #map > h2 .t { font-size:0; } #map > h2 .t::before { content:"🗺"; font-size:13px; }
   }
 </style>
@@ -149,6 +150,7 @@
     <div class="clk"><span>Deutschland</span><strong id="cDe">--:--:--</strong></div>
   </div>
   <span id="liveCnt" class="lc" title="So viele haben die Seite gerade offen"><i></i><span>– live</span></span>
+  <button id="langBtn" title="Sprache / Language">EN</button>
   <button id="schedBtn">📅 Zeitplan</button>
   <button id="setBtn" aria-label="Einstellungen">⚙︎ Links</button>
 </header>
@@ -677,7 +679,7 @@
       n.c.setAttribute("fill", off ? "#5d646e" : bgc);
       n.c.setAttribute("stroke", off ? "#0b0d10" : "#0b0d10"); n.c.setAttribute("stroke-width", off ? 2 : 3);
       n.t.setAttribute("font-size", off ? 0 : 19); n.t.setAttribute("fill", fgc);
-      n.t.textContent = c.no || "?";
+      if (n.t.textContent !== (c.no || "?")) n.t.textContent = c.no || "?";
       n.setAttribute("opacity", e.stale ? 0.3 : off ? 0.5 : 1);
       n.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
       seenIds.add(c.id);
@@ -818,6 +820,84 @@
     clearInterval(tick); if (box) box.remove(); box = null;
     const r = document.querySelector('[data-reload="stream"]'); if (r) r.click();
   };
+}
+</script>
+<script>
+// ---- Sprache: Deutsch / English (Umschalter oben rechts)
+{
+  const EN = {
+    "📅 Zeitplan": "📅 Schedule", "🗺 Strecke": "🗺 Track", "⏱ Live-Timing": "⏱ Live Timing", "Strecke": "Track", "Live-Timing": "Live Timing", "↗ Öffnen": "↗ Open",
+    "▶ Probelauf": "▶ Demo run", "■ Probelauf beenden": "■ Stop demo", "Satellit": "Satellite", "Karte": "Map",
+    "nicht verbunden": "not connected", "verbunden, keine Daten": "connected, no data", "Alle zeigen": "Show all",
+    "Probelauf · World RX Finale Ungarn 2025 (nachgestellt)": "Demo run · World RX Final Hungary 2025 (re-created)",
+    "· Probelauf · World RX Finale Ungarn 2025 (nachgestellt)": "· Demo run · World RX Final Hungary 2025 (re-created)",
+    "Probelauf · Aufzeichnung World RX Ungarn 2025": "Demo run · recording World RX Hungary 2025",
+    "PROBELAUF": "DEMO RUN", "World RX Finale · Nyirád 2025": "World RX Final · Nyirád 2025",
+    "Startaufstellung": "Starting grid", "Ergebnis": "Result", "Nr": "No", "Fahrer": "Driver", "Rd": "Lap",
+    "Letzte": "Last", "Beste": "Best", "Abstand": "Gap", "Ziel": "Finish",
+    "Live ab Freitag, 04.12. · 10:00 Uhr (DE) / 16:00 Uhr Jakarta · noch": "Live from Friday 4 Dec · 10:00 CET / 16:00 Jakarta · in",
+    "Bis dahin: Vorschau mit Daten vom World-RX-Finale Ungarn 2025": "Until then: preview using data from the 2025 World RX final in Hungary",
+    "Noch kein Live-Timing-Link eingetragen.": "No live timing link entered yet.", "Link einfügen": "Add link",
+    "Den Link gibt es meist beim Veranstalter, in den Team-Unterlagen oder auf fia-rallycross.com während des Events.": "The link is usually provided by the organiser, in the team documents or on fia-rallycross.com during the event.",
+    "Links einstellen": "Settings", "Live-Timing (Link vom Veranstalter oder Zeitnehmer)": "Live timing (link from organiser or timekeeper)",
+    "Manche Timing-Seiten erlauben keine Einbettung. Dann bleibt das Feld leer – „↗ Öffnen“ zeigt sie in einem neuen Tab.": "Some timing pages can't be embedded. The panel then stays empty – “↗ Open” shows them in a new tab.",
+    "Livestream (YouTube-Link oder Kanal-ID)": "Livestream (YouTube link or channel ID)",
+    "Leer lassen = automatisch der aktuelle Livestream des offiziellen FIA-Rallycross-Kanals.": "Leave empty = current livestream of the official FIA Rallycross channel.",
+    "TSL-Event (Live-Timing-Quelle der Mini-Map)": "TSL event (live timing source for the mini map)",
+    "Standard": "Default", "Abbrechen": "Cancel", "Übernehmen": "Apply", "Zeitplan": "Schedule",
+    "Alle Klassen": "All classes", "Alle": "All", "Klasse": "Class", "Programm": "Session", "Läufe": "Heats", "DE": "CET",
+    "Streckenpflege": "Track maintenance", "Pause": "Break", "Mittagspause · Streckenpflege": "Lunch break · track maintenance",
+    "Finale": "Final", "Container abstellen (hinter Startaufstellung)": "Container parking (behind the grid)",
+    "FIA-Container entladen": "FIA containers unloading", "Production Meeting (FIA Office)": "Production meeting (FIA office)",
+    "Production Meeting": "Production meeting", "Container abstellen & entladen": "Container parking & unloading", "Staff Meeting": "Staff meeting",
+    "CLO im Dienst": "CLO on duty", "Streckenabnahme (nur FIA)": "Track inspection (FIA only)",
+    "Transponder abholen (Timing Room)": "Transponder collection (Timing Room)", "Startplatz-Losung abholen (Timing Room)": "Grid draw collection (Timing Room)",
+    "Technische Abnahme": "Scrutineering", "Tanken erlaubt": "Refuelling permitted", "Streckenbegehung (bis Sa 08:30)": "Track walk (until Sat 08:30)",
+    "Porträtfotos (Media Centre)": "Portrait photos (Media Centre)", "Papierabnahme (Admin Building)": "Administrative checks (Admin Building)",
+    "Streckenfoto (Zeit folgt)": "Track photo (time TBC)", "Bergeübung Eleven Motorsport (Team Tent)": "Recovery drill Eleven Motorsport (Team Tent)",
+    "Fahrerbesprechung (Media Centre)": "Drivers' briefing (Media Centre)", "Medienbesprechung (Zeit folgt)": "Media briefing (time TBC)",
+    "CLO im Dienst · Tanken 08–19 Uhr": "CLO on duty · refuelling 08–19", "CLO im Dienst · Tanken 08–18 Uhr": "CLO on duty · refuelling 08–18",
+    "1. Sportkommissare-Sitzung": "1st stewards' meeting", "Sportkommissare-Sitzung": "Stewards' meeting",
+    "Autogrammstunde": "Autograph session", "TV-Interviews": "TV interviews", "Siegerehrung (ca.)": "Podium ceremony (approx.)"
+  };
+  const DAY = { Di: "Tue", Mi: "Wed", Do: "Thu", Fr: "Fri", Sa: "Sat", So: "Sun" };
+  const RX = [
+    [/^(\d+) T (\d\d:\d\d:\d\d)$/, "$1 d $2"], [/^(\+?)(\d+),(\d{3})$/, "$1$2.$3"], [/^Runde (\d+\/\d+)$/, "Lap $1"],
+    [/^bis (\d\d:\d\d)$/, "until $1"], [/^(\d+)× · (\d+) Rd\.$/, "$1× · $2 laps"], [/^Lärmschutz bis (.+)$/, "Noise curfew until $1"],
+    [/^Halbfinale (\d)$/, "Semi-final $1"], [/^(Di|Mi|Do|Fr|Sa|So) (\d\d)\.12\.$/, (m, d, n) => `${DAY[d]} ${+n} Dec`],
+    [/^Entwurf (.+) vom 09\.10\.2026 – Zeiten können sich noch ändern$/, "Draft $1 of 9 Oct 2026 – times may still change"],
+    [/^Entwurf (.+) vom (.+)$/, "Draft $1 of $2"]
+  ];
+  const PH = { "leer = offizielles TSL-Live-Timing (WorldRX)": "empty = official TSL live timing (WorldRX)" };
+  let lang = (() => { try { return localStorage.getItem("rm-lang"); } catch { return null; } })() || ((navigator.language || "de").toLowerCase().startsWith("de") ? "de" : "en");
+  const tr = t => {
+    const k = t.trim(); if (!k) return t;
+    let o = EN[k];
+    if (o === undefined) for (const [re, rep] of RX) if (re.test(k)) { o = k.replace(re, rep); break; }
+    return o === undefined ? t : t.replace(k, o);
+  };
+  let busy = false;
+  function apply() {
+    if (busy) return; busy = true;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) {
+      const p = n.parentElement; if (!p || p.closest("script,style,#langBtn")) continue;
+      if (lang === "en") {
+        if (n._en !== undefined && n.nodeValue === n._en) continue;
+        n._de = n.nodeValue; const v = tr(n._de); n._en = v; if (v !== n.nodeValue) n.nodeValue = v;
+      } else if (n._de !== undefined && n.nodeValue === n._en) { n.nodeValue = n._de; n._en = undefined; }
+    }
+    document.querySelectorAll("[placeholder]").forEach(e => {
+      if (e.dataset.ph === undefined) e.dataset.ph = e.placeholder;
+      const pv = lang === "en" && PH[e.dataset.ph] ? PH[e.dataset.ph] : e.dataset.ph; if (e.placeholder !== pv) e.placeholder = pv;
+    });
+    if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
+    const b = document.getElementById("langBtn"), bt = lang === "en" ? "DE" : "EN"; if (b && b.textContent !== bt) b.textContent = bt;
+    busy = false;
+  }
+  new MutationObserver(() => { if (!busy) apply(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  document.getElementById("langBtn").onclick = () => { lang = lang === "en" ? "de" : "en"; try { localStorage.setItem("rm-lang", lang); } catch {} apply(); };
+  apply();
 }
 </script>
 </body>
