@@ -79,6 +79,9 @@
   #schedBtn { margin-left:auto; } #schedBtn.flash { border-color:var(--acc); box-shadow:0 0 0 3px #e8202a55; }
   label:has(+ .drv), .drv { display:none !important; }
   .hp { color:var(--ink); text-decoration:none; font-size:13px; font-weight:600; padding:6px 11px; border:1px solid #333a45; border-radius:999px; background:#1d2128; white-space:nowrap; }
+  #soon { flex:none; display:flex; align-items:center; justify-content:center; gap:6px 12px; flex-wrap:wrap; padding:7px 12px; background:linear-gradient(90deg, #3a1214, #14171c 50%, #3a1214); border-bottom:1px solid var(--line); font-size:14px; text-align:center; }
+  #soon[hidden] { display:none; } #soon b { font-variant-numeric:tabular-nums; color:#fff; }
+  .stag { background:var(--acc); color:#fff; font-size:11px; font-weight:800; letter-spacing:.08em; padding:3px 8px; border-radius:5px; } .ssub { color:var(--dim); font-size:12px; }
   .simBox { position:absolute; inset:0; background:var(--panel); overflow:auto; padding:8px 10px; font-variant-numeric:tabular-nums; z-index:2; }
   .simHd { display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:13px; } .simHd span:last-child { margin-left:auto; color:var(--dim); }
   .simTag { background:var(--acc); color:#fff; font-size:11px; font-weight:800; padding:2px 7px; border-radius:5px; letter-spacing:.05em; }
@@ -129,6 +132,7 @@
     .simRow { grid-template-columns:22px 40px minmax(0,1fr) 24px 58px 62px 14px; gap:5px; font-size:12px; }
     .simRow span:nth-child(5) { display:none; }
     .hp { padding:5px 9px; font-size:12px; }
+    #soon { font-size:13px; padding:6px 8px; } #soon .ssub { display:none; }
     #map > h2 .t { font-size:0; } #map > h2 .t::before { content:"🗺"; font-size:13px; }
   }
 </style>
@@ -148,6 +152,7 @@
   <button id="schedBtn">📅 Zeitplan</button>
   <button id="setBtn" aria-label="Einstellungen">⚙︎ Links</button>
 </header>
+<div id="soon" hidden><span class="stag">COMING SOON</span><span>Live ab Freitag, 04.12. · 10:00 Uhr (DE) / 16:00 Uhr Jakarta · noch <b>–</b></span><span class="ssub">Bis dahin: Vorschau mit Daten vom World-RX-Finale Ungarn 2025</span></div>
 
 <main>
   <section class="pane fs" id="timing">
@@ -398,6 +403,7 @@
   const MAIN = [[390,858],[600,852],[800,846],[930,838],[985,825],[1005,770],[975,715],[950,665],[890,612],[855,550],[835,470],[830,380],[845,290],[880,225],[940,195],[1005,205],[1050,250],[1070,330],[1075,420],[1078,493],[1090,590],[1125,670],[1180,730],[1235,748],[1268,705],[1255,630],[1215,555],[1195,450],[1185,330],[1165,215],[1120,120],[1050,80],[960,82],[880,112],[805,140],[740,168],[670,180],[560,158],[460,150],[405,205],[385,268],[395,342],[440,415],[500,485],[575,530],[615,575],[600,615],[530,630],[440,640],[330,690],[240,745],[210,800],[260,850],[390,858]];
   const JOK = [[670,180],[635,225],[595,268],[545,285],[495,268],[470,300],[490,345],[535,390],[585,450],[612,520],[615,575]];
   const COLORS = ["#e8202a", "#29d3ff", "#ffd400"];
+  const PREVIEW_END = Date.UTC(2026, 11, 4, 9, 0);   // Fr 04.12. 16:00 Jakarta = 10:00 DE (erster Shakedown)
   const DEFAULT_LAP = 52;   // Sekunden, bis echte Rundenzeiten da sind
 
   // Polylinie glätten (Catmull-Rom) und Bogenlänge berechnen
@@ -623,7 +629,7 @@
       });
       const order = [...sim].sort((a, b) => (a.fin && b.fin) ? a.ft - b.ft : (b.lap * 1e5 + b.s) - (a.lap * 1e5 + a.s));
       order.forEach((d, i) => { const c = T.cars[d.id]; if (c) c.pos = i + 1; d.pos = i + 1; });
-      if (!done && sim.every(d => d.fin)) { done = true; setTimeout(() => T.demo && stopDemo(), 20000); }
+      if (!done && sim.every(d => d.fin)) { done = true; setTimeout(() => { if (!T.demo) return; stopDemo(); if (Date.now() < PREVIEW_END) setTimeout(startDemo, 1500); }, 12000); }
     }, 100);
     updDemoBtn();
     if (window.rmDemoStart) window.rmDemoStart();
@@ -700,6 +706,17 @@
   });
   window.addEventListener("rm-settings", () => { chips(); if (!T.demo) { try { ws && ws.close(); } catch {} connect(); } });
   connect();
+  // ---- Vorschau bis zum ersten Shakedown: Probelauf läuft in Schleife, oben Countdown
+  if (Date.now() < PREVIEW_END) {
+    const bar = $("soon"); bar.hidden = false;
+    const upd = () => {
+      const ms = PREVIEW_END - Date.now(); if (ms <= 0) { bar.hidden = true; return; }
+      const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4), s = Math.floor(ms % 6e4 / 1e3);
+      bar.querySelector("b").textContent = (d ? d + " T " : "") + [h, m, s].map(x => String(x).padStart(2, "0")).join(":");
+    };
+    upd(); setInterval(upd, 1000);
+    setTimeout(() => { if (!T.demo) startDemo(); }, 800);
+  }
 }
 </script>
 <script>
