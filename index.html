@@ -112,6 +112,23 @@
     main { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(320px, 1fr) minmax(260px, 40vh); overflow:auto; }
     #timing, #stream, #map { grid-column:1; } #stream { grid-row:1; } #map { grid-row:2; } #timing { grid-row:3; }
     .ev { display:none; }
+    html, body { height:auto; min-height:100%; }
+    main { flex:none; grid-template-rows:auto auto auto; overflow:visible; }
+    #map { height:calc((100vw - 20px) * 0.8); min-height:300px; }
+    #timing { height:75vh; }
+  }
+  @media (max-width: 600px) {
+    header { flex-wrap:wrap; row-gap:6px; padding:8px 10px; gap:8px; }
+    .brand { position:static !important; transform:none !important; order:10; width:100%; display:flex; justify-content:center; }
+    .funke svg { height:30px !important; }
+    #schedBtn, #setBtn { width:40px; padding:0; justify-content:center; font-size:0; }
+    #schedBtn::before { content:"📅"; font-size:16px; } #setBtn::before { content:"⚙︎"; font-size:16px; }
+    .lc { padding:5px 9px; font-size:12px; }
+    #map { height:calc((100vw - 20px) * 0.8 + 150px); } #mini { top:22px; height:calc(100% - 150px); }
+    .simRow { grid-template-columns:22px 40px minmax(0,1fr) 24px 58px 62px 14px; gap:5px; font-size:12px; }
+    .simRow span:nth-child(5) { display:none; }
+    .hp { padding:5px 9px; font-size:12px; }
+    #map > h2 .t { font-size:0; } #map > h2 .t::before { content:"🗺"; font-size:13px; }
   }
 </style>
 </head>
