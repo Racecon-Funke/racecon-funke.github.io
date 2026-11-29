@@ -97,7 +97,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">RACE<b>CON</b></div>
+  <div class="brand" aria-label="RACECON"><svg viewBox="0 0 807 145" style="height:24px;width:auto;display:block"><path fill-rule="evenodd" fill="#fff" d="M115 113L122 75L120 70L111 66L122 63L127 58L138 18L139 14L138 11L131 10L37 10L31 30L10 113L50 113L59 77L62 76L80 76L82 77L82 79L75 107L75 113ZM159 134L173 81L175 76L194 77L186 113L225 113L250 16L249 11L158 10L152 13L121 133L123 135ZM332 113L336 109L346 71L346 67L308 67L300 93L282 93L296 35L297 31L299 30L315 30L317 32L313 51L350 51L352 47L360 16L360 11L355 10L271 10L265 11L261 18L238 108L238 113ZM432 113L436 96L436 93L393 93L394 86L398 72L442 71L446 51L404 51L403 50L408 32L409 30L453 30L458 10L374 10L348 112L351 114ZM540 113L542 111L544 106L553 70L553 67L515 67L508 93L489 93L504 33L506 30L521 30L524 31L520 51L558 50L567 17L567 11L564 10L476 10L472 11L470 13L468 18L444 112L447 114ZM651 113L656 108L680 15L680 12L675 10L588 10L583 11L580 14L577 23L555 112L558 114ZM769 113L796 11L794 10L758 10L744 64L731 11L729 10L694 10L672 93L668 113L705 113L719 61L733 113ZM87 56L65 56L73 30L92 30L94 31ZM198 57L181 57L179 56L185 34L187 30L205 31L200 53ZM618 93L601 94L600 92L615 32L617 30L634 30L635 32L634 36L620 90Z"/></svg></div>
   <div class="ev" id="evTxt">FIA Rallycross World Cup · Ancol, Jakarta · 05.–06.12.2026</div>
   <button class="nowbar" id="nowBar" title="Zeitplan öffnen"><span id="nowTxt">Zeitplan</span><span id="nextTxt"></span></button>
   <div class="clocks">
@@ -156,7 +156,7 @@
   <input type="text" id="inStream" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
   <div class="hint">Leer lassen = automatisch der aktuelle Livestream des offiziellen FIA-Rallycross-Kanals.</div>
   <label class="f">Mini-Map: 3 Fahrer verfolgen (Startnummern)</label>
-  <div class="drv"><input type="text" id="inDrv1" inputmode="numeric" placeholder="Rot" style="border-color:#e8202a"><input type="text" id="inDrv2" inputmode="numeric" placeholder="Blau" style="border-color:#29d3ff"><input type="text" id="inDrv3" inputmode="numeric" placeholder="Gelb" style="border-color:#ffd400"></div>
+  <div class="drv"><input type="text" id="inDrv1" inputmode="numeric" placeholder="37 (Rot)" style="border-color:#e8202a"><input type="text" id="inDrv2" inputmode="numeric" placeholder="39 (Blau)" style="border-color:#29d3ff"><input type="text" id="inDrv3" inputmode="numeric" placeholder="11 (Gelb)" style="border-color:#ffd400"></div>
   <label class="f" for="inEv">TSL-Event (Live-Timing-Quelle der Mini-Map)</label>
   <input type="text" id="inEv" placeholder="WorldRX" autocomplete="off">
   <div class="row">
@@ -424,7 +424,8 @@
 
   // ---- Zustand
   const T = { cars: {}, sectors: {}, keyOrder: {}, session: "", live: false, demo: false };
-  const tracked = () => ["drv1", "drv2", "drv3"].map(k => store.get(k).trim()).map(s => s.replace(/^#/, ""));
+  const DEF = ["37", "39", "11"];   // Barati, Pina, Kelo Gere
+  const tracked = () => ["drv1", "drv2", "drv3"].map((k, i) => store.get(k).trim() || DEF[i]).map(s => s.replace(/^#/, ""));
   function car(id) {
     return T.cars[id] || (T.cars[id] = { id, no: "", name: "", rt: "main", a: null, ta: 0, lap: 0, jok: 0, segs: {}, lapT: [], lapStart: 0, seq: [], pos: "", gap: "", seen: false });
   }
