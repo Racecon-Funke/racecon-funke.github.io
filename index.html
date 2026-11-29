@@ -60,12 +60,13 @@
   .tabs { display:flex; gap:6px; padding:4px 16px; overflow-x:auto; flex:none; }
   .tabs button { border-radius:999px; min-height:34px; flex:none; }
   .tabs button.on { background:#3a404c; border-color:#58606c; }
-  .slist { overflow:auto; padding:6px 16px 16px; flex:1; }
+  .slist { overflow:auto; padding:0 16px 16px; flex:1; }
   .srow { display:grid; grid-template-columns:64px 64px 112px minmax(0,1fr) 70px; gap:8px; align-items:center; padding:8px 6px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
   .srow.hd { color:var(--dim); font-size:12px; position:sticky; top:0; background:var(--panel); z-index:1; }
   .srow .de { color:var(--dim); }
   .srow.prep { color:#6b727c; font-size:13px; padding-block:4px; }
   .srow.past { opacity:.45; }
+  .srow.cur { opacity:1; box-shadow:inset 4px 0 0 var(--acc); background:#2a1416; border-radius:8px; }
   .srow.now { background:#2a1416; border-radius:8px; border-bottom-color:transparent; }
   .srow .n { text-align:right; color:var(--dim); font-size:13px; }
   .cat { font-size:12px; font-weight:600; padding:3px 8px; border-radius:6px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -326,8 +327,14 @@
           <span>${e.act}${e.e && e.a && e.e - e.s > 60e3 ? ` <span class="de">bis ${new Intl.DateTimeFormat("de-DE", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }).format(new Date(e.e))}</span>` : ""}</span>
           <span class="n">${e.heats ? `${e.heats}× · ${e.laps} Rd.` : ""}</span></div>`;
       }).join("");
-    const n = $("slist").querySelector(".now") || [...$("slist").querySelectorAll(".srow:not(.past):not(.hd)")][0];
-    if (n) n.scrollIntoView({ block: "center" });
+    // aktueller Programmpunkt = zuletzt begonnener; darüber genau ein Punkt davor
+    const rs = [...$("slist").querySelectorAll(".srow:not(.hd)")], sl = $("slist");
+    let k = rows.findIndex(e => e.s != null && e.s > t); if (k < 0) k = rows.length;
+    let cur = k - 1; while (cur >= 0 && rows[cur].s == null) cur--;
+    if (cur >= 0) rs[cur].classList.add("cur");
+    const top = cur >= 1 ? rs[cur - 1] : null;
+    sl.scrollTop = 0;
+    if (top) sl.scrollTop = top.getBoundingClientRect().top - sl.getBoundingClientRect().top - sl.querySelector(".hd").offsetHeight;
   }
   function openSched() {
     const t = Date.now(), up = EV.find(e => e.s != null && e.e > t);
