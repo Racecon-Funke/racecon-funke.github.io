@@ -74,6 +74,8 @@
   .c-FIA, .c-ALL { background:#262b33; color:#c9ced6; } .c-X { background:transparent; color:#6b727c; }
   @media (max-width:600px) { .srow { grid-template-columns:52px 52px 92px minmax(0,1fr); } .srow .n { display:none; } }
   .fs:fullscreen, .fs:-webkit-full-screen { border-radius:0; }
+  .ev, .clocks, #nowBar { display:none !important; }
+  #schedBtn { margin-left:auto; } #schedBtn.flash { border-color:var(--acc); box-shadow:0 0 0 3px #e8202a55; }
   .leaflet-container { font:inherit; }
   #miniWrap { position:absolute; inset:0; background:#101318; display:none; }
   #mini { position:absolute; inset:0; width:100%; height:100%; }
@@ -104,6 +106,7 @@
     <div class="clk"><span>Jakarta</span><strong id="cJkt">--:--:--</strong></div>
     <div class="clk"><span>Deutschland</span><strong id="cDe">--:--:--</strong></div>
   </div>
+  <button id="schedBtn">📅 Zeitplan</button>
   <button id="setBtn" aria-label="Einstellungen">⚙︎ Links</button>
 </header>
 
@@ -292,7 +295,7 @@
       const j = await r.json(); if (!j || !Array.isArray(j.events) || !j.events.length) return;
       const changed = j.version !== SVER || JSON.stringify(j.events) !== JSON.stringify(S);
       S = j.events; SVER = j.version || SVER; EV = mkEV(); $("schedVer").textContent = SVER + " – Zeiten können sich noch ändern";
-      if (changed && !first) { $("nowBar").classList.add("flash"); setTimeout(() => $("nowBar").classList.remove("flash"), 8000); }
+      if (changed && !first) { $("schedBtn").classList.add("flash"); setTimeout(() => $("schedBtn").classList.remove("flash"), 8000); }
       updNow(); if ($("sched").open) renderSched();
     } catch {}
   }
@@ -331,7 +334,7 @@
     day = up ? up.d : 6; if (day < 4 && t < ts(4, "00:00")) day = 4;
     $("sched").showModal(); renderSched();
   }
-  $("nowBar").onclick = openSched;
+  $("nowBar").onclick = openSched; $("schedBtn").onclick = openSched;
   $("schedClose").onclick = () => $("sched").close();
   $("dayTabs").onclick = e => { const b = e.target.closest("button"); if (b) { day = +b.dataset.day; renderSched(); } };
   $("clsTabs").onclick = e => { const b = e.target.closest("button"); if (b) { cls = b.dataset.cls; store.set("cls", cls); renderSched(); updNow(); } };
