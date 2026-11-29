@@ -105,6 +105,7 @@
   .mchip b { min-width:30px; height:24px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; padding:0 6px; }
   .mchip.set { padding:6px 12px; color:var(--ink); }
   .mchip[data-no] { cursor:pointer; -webkit-tap-highlight-color:transparent; } .mchip.on { border-color:#fff; box-shadow:0 0 0 2px #ffffff40; } .mchip.off { opacity:.45; }
+  .mchip[data-no] { padding:3px; } .mchip[data-no] b { min-width:36px; height:28px; font-size:14px; }
   .mchip.all { padding:5px 12px; color:var(--dim); cursor:pointer; }
   .drv { display:flex; gap:8px; } .drv input { text-align:center; }
   .leaflet-control-attribution { font-size:10px; }
@@ -124,7 +125,7 @@
     #schedBtn, #setBtn { width:40px; padding:0; justify-content:center; font-size:0; }
     #schedBtn::before { content:"📅"; font-size:16px; } #setBtn::before { content:"⚙︎"; font-size:16px; }
     .lc { padding:5px 9px; font-size:12px; }
-    #map { height:calc((100vw - 20px) * 0.8 + 150px); } #mini { top:22px; height:calc(100% - 150px); }
+    #map { height:calc((100vw - 20px) * 0.8 + 100px); } #mini { top:22px; height:calc(100% - 100px); }
     .simRow { grid-template-columns:22px 40px minmax(0,1fr) 24px 58px 62px 14px; gap:5px; font-size:12px; }
     .simRow span:nth-child(5) { display:none; }
     .hp { padding:5px 9px; font-size:12px; }
@@ -688,8 +689,7 @@
     if (!list.length) { $("miniChips").innerHTML = ""; return; }
     $("miniChips").innerHTML = list.map(c => {
       const [bgc, fgc] = colOf(c), off = hid.has(c.id);
-      const info = [c.pos ? "P" + c.pos : "", c.lap ? "Rd " + c.lap : "", c.jok ? "J ✓" : ""].filter(Boolean).join(" · ");
-      return `<span class="mchip${off ? " off" : ""}" data-no="${c.id}"><b style="background:${off ? "#5d646e" : bgc};color:${off ? "#c3c8cf" : fgc}">${c.no}</b><span>${c.name ? c.name.split(" ").slice(-1)[0] + (info ? " · " : "") : ""}${info}</span></span>`;
+      return `<span class="mchip${off ? " off" : ""}" data-no="${c.id}"><b style="background:${off ? "#5d646e" : bgc};color:${off ? "#c3c8cf" : fgc}">${c.no}</b></span>`;
     }).join("") + (hid.size ? `<span class="mchip all">Alle zeigen</span>` : "");
   }
   setInterval(chips, 1000); chips();
