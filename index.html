@@ -75,6 +75,18 @@
   @media (max-width:600px) { .srow { grid-template-columns:52px 52px 92px minmax(0,1fr); } .srow .n { display:none; } }
   .fs:fullscreen, .fs:-webkit-full-screen { border-radius:0; }
   .leaflet-container { font:inherit; }
+  #miniWrap { position:absolute; inset:0; background:#101318; display:none; }
+  #mini { position:absolute; inset:0; width:100%; height:100%; }
+  #map.mini #miniWrap { display:block; } #map.mini #mapEl { visibility:hidden; }
+  #map.mini .sat { display:none; } #map:not(.mini) .mm { display:none; }
+  .mtop { position:absolute; left:8px; right:8px; top:8px; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+  #miniStat { font-size:12px; color:var(--dim); display:flex; align-items:center; gap:6px; }
+  #miniStat i { width:8px; height:8px; border-radius:50%; background:#555c66; } #miniStat i.on { background:#3ddc6a; box-shadow:0 0 0 3px #3ddc6a33; }
+  #miniChips { display:flex; flex-direction:column; align-items:flex-start; gap:5px; }
+  .mchip { pointer-events:auto; display:inline-flex; align-items:center; gap:7px; background:#14171cdd; border:1px solid var(--line); border-radius:999px; padding:3px 10px 3px 3px; font-size:12px; font-variant-numeric:tabular-nums; }
+  .mchip b { min-width:30px; height:24px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; padding:0 6px; }
+  .mchip.set { padding:6px 12px; color:var(--ink); }
+  .drv { display:flex; gap:8px; } .drv input { text-align:center; }
   .leaflet-control-attribution { font-size:10px; }
   @media (orientation: portrait), (max-width: 820px) {
     main { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(320px, 1fr) minmax(260px, 40vh); overflow:auto; }
@@ -114,11 +126,15 @@
 
   <section class="pane fs" id="map">
     <h2><span class="t">🗺 Strecke</span>
-      <button id="layerBtn">Karte</button>
-      <button id="gpxBtn">GPX-Linie laden</button>
-      <button id="centerBtn">⌖</button>
+      <button id="demoBtn" class="mm">Demo</button>
+      <button id="viewBtn">Satellit</button>
+      <button id="layerBtn" class="sat">Karte</button>
+      <button id="gpxBtn" class="sat">GPX</button>
+      <button id="centerBtn" class="sat">⌖</button>
       <button data-fs="map">⛶</button></h2>
-    <div class="body"><div id="mapEl"></div></div>
+    <div class="body"><div id="mapEl"></div>
+      <div id="miniWrap"><svg id="mini" viewBox="130 30 1190 890" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="mtop"><div id="miniStat"></div><div id="miniChips"></div></div></div></div>
     <input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
   </section>
 </main>
@@ -134,11 +150,15 @@
 <dialog id="dlg">
   <h3>Links einstellen</h3>
   <label class="f" for="inTiming">Live-Timing (Link vom Veranstalter oder Zeitnehmer)</label>
-  <input type="url" id="inTiming" placeholder="https://…" autocomplete="off">
+  <input type="url" id="inTiming" placeholder="leer = offizielles TSL-Live-Timing (WorldRX)" autocomplete="off">
   <div class="hint">Manche Timing-Seiten erlauben keine Einbettung. Dann bleibt das Feld leer – „↗ Öffnen“ zeigt sie in einem neuen Tab.</div>
   <label class="f" for="inStream">Livestream (YouTube-Link oder Kanal-ID)</label>
   <input type="text" id="inStream" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
   <div class="hint">Leer lassen = automatisch der aktuelle Livestream des offiziellen FIA-Rallycross-Kanals.</div>
+  <label class="f">Mini-Map: 3 Fahrer verfolgen (Startnummern)</label>
+  <div class="drv"><input type="text" id="inDrv1" inputmode="numeric" placeholder="Rot" style="border-color:#e8202a"><input type="text" id="inDrv2" inputmode="numeric" placeholder="Blau" style="border-color:#29d3ff"><input type="text" id="inDrv3" inputmode="numeric" placeholder="Gelb" style="border-color:#ffd400"></div>
+  <label class="f" for="inEv">TSL-Event (Live-Timing-Quelle der Mini-Map)</label>
+  <input type="text" id="inEv" placeholder="WorldRX" autocomplete="off">
   <div class="row">
     <button id="dlgReset">Standard</button>
     <button id="dlgCancel">Abbrechen</button>
@@ -185,7 +205,7 @@
     frame($("streamBody"), s.embed, "Livestream"); $("streamOpen").href = s.open;
   }
   function renderTiming() {
-    const u = store.get("timing").trim(), b = $("timingBody");
+    const u = store.get("timing").trim() || "https://livetiming.tsl-timing.com/WorldRX", b = $("timingBody");
     $("timingOpen").href = u || "#"; $("timingOpen").style.visibility = u ? "visible" : "hidden";
     if (!u) {
       b.innerHTML = `<div class="empty"><p>Noch kein Live-Timing-Link eingetragen.</p>
@@ -197,13 +217,15 @@
   }
 
   // ---- Einstellungen
-  function openDlg() { $("inTiming").value = store.get("timing"); $("inStream").value = store.get("stream"); $("dlg").showModal(); }
+  function openDlg() { $("inTiming").value = store.get("timing"); $("inStream").value = store.get("stream");
+    [1, 2, 3].forEach(i => $("inDrv" + i).value = store.get("drv" + i)); $("inEv").value = store.get("tslEvent"); $("dlg").showModal(); }
   $("setBtn").onclick = openDlg;
   $("dlgCancel").onclick = () => $("dlg").close();
   $("dlgReset").onclick = () => { $("inStream").value = ""; };
   $("dlgSave").onclick = () => {
     store.set("timing", $("inTiming").value.trim()); store.set("stream", $("inStream").value.trim());
-    $("dlg").close(); renderTiming(); renderStream();
+    [1, 2, 3].forEach(i => store.set("drv" + i, $("inDrv" + i).value.trim())); store.set("tslEvent", $("inEv").value.trim());
+    $("dlg").close(); renderTiming(); renderStream(); window.dispatchEvent(new Event("rm-settings"));
   };
   document.querySelectorAll("[data-reload]").forEach(b => b.onclick = () => b.dataset.reload === "stream" ? renderStream() : renderTiming());
   document.querySelectorAll("[data-fs]").forEach(b => b.onclick = () => {
@@ -234,6 +256,9 @@
     else { map.removeLayer(street); sat.addTo(map); $("layerBtn").textContent = "Karte"; }
   };
   $("centerBtn").onclick = () => { if (!map) return; gpxLine ? map.fitBounds(gpxLine.getBounds(), { padding: [20, 20] }) : map.setView(CIRCUIT, 17); };
+  const setView = v => { $("map").classList.toggle("mini", v === "mini"); $("viewBtn").textContent = v === "mini" ? "Satellit" : "Mini-Map"; store.set("view", v); if (v !== "mini" && map) setTimeout(() => map.invalidateSize(), 50); };
+  $("viewBtn").onclick = () => setView($("map").classList.contains("mini") ? "sat" : "mini");
+  setView(store.get("view") || "mini");
   $("gpxBtn").onclick = () => $("gpxIn").click();
   $("gpxIn").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -314,6 +339,285 @@
   pullSchedule(true); setInterval(pullSchedule, 120000);
 
   renderTiming(); renderStream();
+}
+</script>
+<script>
+// ---- Mini-Map: Live-Positionen aus dem TSL-Live-Timing (Zeitmessschleifen), dazwischen geschätzt
+{
+  const $ = id => document.getElementById(id);
+  const store = { get: k => { try { return localStorage.getItem("rm-" + k) || ""; } catch { return ""; } },
+                  set: (k, v) => { try { localStorage.setItem("rm-" + k, v); } catch {} } };
+  const MAIN = [[390,858],[600,852],[800,846],[930,838],[985,825],[1005,770],[975,715],[950,665],[890,612],[855,550],[835,470],[830,380],[845,290],[880,225],[940,195],[1005,205],[1050,250],[1070,330],[1075,420],[1078,493],[1090,590],[1125,670],[1180,730],[1235,748],[1268,705],[1255,630],[1215,555],[1195,450],[1185,330],[1165,215],[1120,120],[1050,80],[960,82],[880,112],[805,140],[740,168],[670,180],[560,158],[460,150],[405,205],[385,268],[395,342],[440,415],[500,485],[575,530],[615,575],[600,615],[530,630],[440,640],[330,690],[240,745],[210,800],[260,850],[390,858]];
+  const JOK = [[670,180],[635,225],[595,268],[545,285],[495,268],[470,300],[490,345],[535,390],[585,450],[612,520],[615,575]];
+  const COLORS = ["#e8202a", "#29d3ff", "#ffd400"];
+  const DEFAULT_LAP = 52;   // Sekunden, bis echte Rundenzeiten da sind
+
+  // Polylinie glätten (Catmull-Rom) und Bogenlänge berechnen
+  function smooth(p) {
+    const o = [];
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
+      for (let k = 0; k < 8; k++) {
+        const t = k / 8, t2 = t * t, t3 = t2 * t;
+        o.push([0, 1].map(j => 0.5 * ((2 * b[j]) + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t3)));
+      }
+    }
+    o.push(p[p.length - 1]);
+    return o;
+  }
+  function route(p) {
+    const pts = smooth(p), cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    return { pts, cum, L: cum[cum.length - 1] };
+  }
+  function at(r, s) {
+    s = Math.max(0, Math.min(r.L, s));
+    let lo = 0, hi = r.cum.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= s) lo = m; else hi = m; }
+    const f = (s - r.cum[lo]) / ((r.cum[hi] - r.cum[lo]) || 1), a = r.pts[lo], b = r.pts[hi];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[1] - a[1], b[0] - a[0])];
+  }
+  function sOf(r, x, y) {
+    let best = 0, bd = 1e9;
+    r.pts.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = i; } });
+    return r.cum[best];
+  }
+  const R = { main: route(MAIN), joker: route(MAIN.slice(0, 37).concat(JOK.slice(1), MAIN.slice(46))) };
+  // Zeitmessschleifen laut Streckenplan
+  const LOOPS = { FIN: [390, 858], RANK: [885, 615], I1: [1078, 493], I2: [805, 140], JOK: [590, 288] };
+  const ANCH = {};
+  for (const k of ["main", "joker"]) {
+    ANCH[k] = { FIN: 0, END: R[k].L };
+    for (const n of ["RANK", "I1", "I2"]) ANCH[k][n] = sOf(R[k], ...LOOPS[n]);
+  }
+  ANCH.joker.JOK = sOf(R.joker, ...LOOPS.JOK);
+  const ORDER = { main: ["FIN", "RANK", "I1", "I2", "END"], joker: ["FIN", "RANK", "I1", "I2", "JOK", "END"] };
+
+  // ---- Zeichnen
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = $("mini");
+  const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+  const dOf = (r, a = 0, b = r.pts.length) => "M" + r.pts.slice(a, b).map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join("L");
+  const iOf = (r, s) => r.cum.findIndex(c => c >= s);
+  el("path", { d: dOf(R.joker), fill: "none", stroke: "#3a3524", "stroke-width": 24, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  el("path", { d: dOf(R.main), fill: "none", stroke: "#2f353f", "stroke-width": 40, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  // Schotterabschnitte (orange im Plan)
+  for (const [a, b] of [[10, 19], [21, 37]]) {
+    const r = route(MAIN.slice(a, b + 1));
+    el("path", { d: dOf(r), fill: "none", stroke: "#5b4128", "stroke-width": 40, "stroke-linecap": "butt", "stroke-linejoin": "round" });
+  }
+  el("path", { d: dOf(R.main), fill: "none", stroke: "#566070", "stroke-width": 2, "stroke-dasharray": "10 14", opacity: .6 });
+  el("path", { d: dOf(R.joker, iOf(R.joker, sOf(R.joker, 670, 180)), iOf(R.joker, sOf(R.joker, 615, 575)) + 1), fill: "none", stroke: "#c9a400", "stroke-width": 2.5, "stroke-dasharray": "8 10", opacity: .9 });
+  const line = (r, s, lab, col, dx = 0, dy = 0) => {
+    const [x, y, a] = at(r, s), nx = -Math.sin(a), ny = Math.cos(a);
+    el("line", { x1: x - nx * 26, y1: y - ny * 26, x2: x + nx * 26, y2: y + ny * 26, stroke: col, "stroke-width": 6, "stroke-linecap": "round" });
+    if (lab) el("text", { x: x + dx, y: y + dy, fill: col, "font-size": 28, "font-weight": 700, "text-anchor": "middle" }).textContent = lab;
+  };
+  line(R.main, 1, "Ziel", "#ffffff", 0, -40);
+  line(R.main, ANCH.main.RANK, "Ranking", "#ff5a5a", -80, 10);
+  line(R.main, ANCH.main.I1, "Inter 1", "#ff5a5a", -80, 10);
+  line(R.main, ANCH.main.I2, "Inter 2", "#ff5a5a", 30, 55);
+  line(R.joker, ANCH.joker.JOK, "Joker", "#ffd400", 70, 20);
+  for (const [t, x, y] of [["T1", 925, 760], ["T2", 955, 280], ["T3", 1215, 712], ["T4", 1018, 125], ["T5", 740, 125], ["T6", 330, 270], ["T7", 660, 595], ["T8", 418, 600], ["T9", 165, 760]])
+    el("text", { x, y, fill: "#8b929c", "font-size": 26, "font-weight": 600, "text-anchor": "middle" }).textContent = t;
+  const carLayer = el("g", {});
+
+  // ---- Zustand
+  const T = { cars: {}, sectors: {}, keyOrder: {}, session: "", live: false, demo: false };
+  const tracked = () => ["drv1", "drv2", "drv3"].map(k => store.get(k).trim()).map(s => s.replace(/^#/, ""));
+  function car(id) {
+    return T.cars[id] || (T.cars[id] = { id, no: "", name: "", rt: "main", a: null, ta: 0, lap: 0, jok: 0, segs: {}, lapT: [], lapStart: 0, seq: [], pos: "", gap: "", seen: false });
+  }
+  function anchorOfKey(key) {
+    const sec = T.sectors[key], n = ((sec && sec.name) || "").toLowerCase();
+    if (/jok/.test(n)) return "JOK";
+    if (/rank/.test(n)) return "RANK";
+    if (/(inter|int|split|i)\s*0?1\b|\bs1\b|sector\s*1/.test(n)) return "I1";
+    if (/(inter|int|split|i)\s*0?2\b|\bs2\b|sector\s*2/.test(n)) return "I2";
+    if (/finish|ziel|line|lap/.test(n)) return "END";
+    // Namen unbekannt: aus der beobachteten Reihenfolge ableiten
+    const ks = Object.entries(T.keyOrder).filter(([, v]) => v.n >= 2);
+    const lapsDone = Math.max(1, ...Object.values(T.cars).map(c => c.lap));
+    const regular = ks.filter(([, v]) => v.n >= 0.5 * v.laps).sort((a, b) => a[1].avg - b[1].avg).map(([k]) => k);
+    if (!regular.includes(key) && T.keyOrder[key] && T.keyOrder[key].n >= 1 && lapsDone >= 2) return "JOK";
+    const idx = regular.indexOf(key), names = ["RANK", "I1", "I2"];
+    if (regular.length === 3 && idx >= 0) return names[idx];
+    if (regular.length === 2 && idx >= 0) return ["I1", "I2"][idx];
+    if (regular.length === 1 && idx >= 0) return "I1";
+    return null;
+  }
+  function expect(c, from, to) {
+    const k = c.rt + from + to;
+    if (c.segs[k]) return c.segs[k];
+    const lap = c.lapT.length ? c.lapT[c.lapT.length - 1] : DEFAULT_LAP;
+    return Math.max(1.5, (ANCH[c.rt][to] - ANCH[c.rt][from]) / R[c.rt].L * lap);
+  }
+  function hit(c, anchor, now) {
+    if (!anchor) return;
+    if (anchor === "JOK") c.rt = "joker";
+    if (anchor === "END") anchor = "FIN";
+    const ord = ORDER[c.rt];
+    if (c.a && c.ta) {
+      const nxt = anchor === "FIN" ? "END" : anchor;
+      if (ord.indexOf(nxt) > ord.indexOf(c.a)) {
+        const d = (now - c.ta) / 1000; if (d > 1 && d < 120) c.segs[c.rt + c.a + nxt] = d;
+      }
+    }
+    if (anchor === "FIN") {
+      if (c.lapStart) { const lt = (now - c.lapStart) / 1000; if (lt > 20 && lt < 200) c.lapT.push(lt); }
+      c.lapStart = now; c.rt = "main"; c.seq = [];
+    }
+    c.a = anchor; c.ta = now; c.seen = true;
+  }
+  function onIntermediate(m, now) {
+    if (!m || m.id == null || !m.sectorKey) return;
+    const c = car(m.id);
+    if (c.lapStart) {
+      c.seq.push(m.sectorKey);
+      const o = T.keyOrder[m.sectorKey] || (T.keyOrder[m.sectorKey] = { n: 0, avg: 0, laps: 0 });
+      o.avg = (o.avg * o.n + (now - c.lapStart)) / (o.n + 1); o.n++;
+      Object.values(T.keyOrder).forEach(v => v.laps = Math.max(v.laps, Object.values(T.cars).reduce((s, x) => s + (x.lapStart ? 1 : 0), 0)));
+    }
+    hit(c, anchorOfKey(m.sectorKey), now);
+  }
+  function onLap(m, now) { if (m && m.id != null) hit(car(m.id), "FIN", now); }
+  function onResult(m) {
+    if (!m || m.id == null) return;
+    const c = car(m.id);
+    if (m.no != null) c.no = String(m.no); if (m.name) c.name = m.name;
+    const r = m.result || m.groupResult;
+    if (r) {
+      c.pos = r.position ?? c.pos; c.gap = r.gap ?? c.gap;
+      if (r.jokerLaps != null && r.jokerLaps > c.jok) { c.jok = r.jokerLaps; c.jokThisLap = true; }
+      if (r.laps != null) c.lap = r.laps;
+    }
+  }
+  function onSession(m) {
+    if (!m) return;
+    const id = m.sessionId ?? m.id ?? m.sessionUid ?? m.sessionName;
+    if (id != null && String(id) !== T.session) { T.session = String(id); T.cars = {}; T.keyOrder = {}; }
+    T.sessionName = [m.seriesName, m.sessionName].filter(Boolean).join(" · ") || T.sessionName;
+    if (m.track && Array.isArray(m.track.sectors)) m.track.sectors.forEach(s => T.sectors[s.key] = s);
+    if (Array.isArray(m.classification)) m.classification.forEach(onResult);
+  }
+  const H = {
+    sessionupdated: onSession, resultupdated: onResult, competitorintermediate: onIntermediate,
+    competitorlapcompleted: onLap
+  };
+  function dispatch(target, arg, now = Date.now()) {
+    const f = H[String(target).toLowerCase()];
+    if (f) try { f(arg, now); } catch (e) { console.warn("minimap", target, e); }
+    T.last = now;
+    if (window.__rmlog) window.__rmlog.push([now, target, arg]);
+  }
+
+  // ---- Verbindung zum TSL-Live-Timing (SignalR über WebSocket)
+  let ws = null, pingT = null, retryT = null;
+  function connect() {
+    if (T.demo) return;
+    clearTimeout(retryT);
+    const ev = store.get("tslEvent").trim() || "WorldRX";
+    try { ws = new WebSocket("wss://livetiming.tsl-timing.com/results/live"); } catch { retryT = setTimeout(connect, 10000); return; }
+    let shook = false;
+    ws.onopen = () => ws.send(JSON.stringify({ protocol: "json", version: 1 }) + "\x1e");
+    ws.onmessage = e => {
+      for (const part of String(e.data).split("\x1e")) {
+        if (!part) continue;
+        let m; try { m = JSON.parse(part); } catch { continue; }
+        if (!shook) { shook = true; T.live = true; ws.send(JSON.stringify({ type: 1, target: "registerForEvent", arguments: [ev] }) + "\x1e"); continue; }
+        if (m.type === 1 && m.target) (m.arguments || []).forEach(a => dispatch(m.target, a));
+        if (m.type === 7) ws.close();
+      }
+    };
+    ws.onclose = () => { T.live = false; clearInterval(pingT); if (!T.demo) retryT = setTimeout(connect, 5000); };
+    clearInterval(pingT); pingT = setInterval(() => { if (ws && ws.readyState === 1) ws.send('{"type":6}\x1e'); }, 15000);
+  }
+
+  // ---- Demo: simulierte Runde, damit man die Anzeige vorab testen kann
+  let demoT = null;
+  function startDemo() {
+    T.demo = true; if (ws) try { ws.close(); } catch {}
+    T.cars = {}; T.keyOrder = {}; T.sectors = { a: { key: "a", name: "Ranking" }, b: { key: "b", name: "Inter 1" }, c: { key: "c", name: "Inter 2" }, j: { key: "j", name: "Joker" } };
+    T.sessionName = "Demo · Qualifying (simuliert)";
+    const tr = tracked(), nos = [tr[0] || "11", tr[1] || "27", tr[2] || "92", "5", "8", "14", "33", "71"].slice(0, 8);
+    const sim = nos.map((no, i) => ({ id: "d" + i, no, pace: 49 + Math.random() * 5, s: -i * 35, lap: 0, jl: 1 + Math.floor(Math.random() * 3), last: 0 }));
+    sim.forEach(d => dispatch("resultUpdated", { id: d.id, no: d.no, name: "Fahrer " + d.no, result: { position: 0, laps: 0, jokerLaps: 0 } }));
+    let t0 = performance.now(), prev = t0;
+    clearInterval(demoT);
+    demoT = setInterval(() => {
+      const now = performance.now(), dt = (now - prev) / 1000; prev = now;
+      sim.forEach(d => {
+        const rt = d.lap + 1 === d.jl ? "joker" : "main", r = R[rt];
+        const before = d.s; d.s += r.L / d.pace * dt * (0.9 + Math.random() * 0.2);
+        const cross = (k, n) => { const s = ANCH[rt][k]; if (before < s && d.s >= s) dispatch("competitorIntermediate", { id: d.id, sectorKey: n, time: "0" }); };
+        cross("RANK", "a"); cross("I1", "b"); cross("I2", "c"); if (rt === "joker") cross("JOK", "j");
+        if (d.s >= r.L) { d.s -= r.L; d.lap++; dispatch("competitorLapCompleted", { id: d.id }); dispatch("resultUpdated", { id: d.id, no: d.no, name: "Fahrer " + d.no, result: { laps: d.lap, jokerLaps: d.lap >= d.jl ? 1 : 0 } }); }
+        if (before < 0 && d.s >= 0 && d.lap === 0) { dispatch("competitorLapCompleted", { id: d.id }); }
+      });
+      const order = [...sim].sort((a, b) => (b.lap * 1e5 + b.s) - (a.lap * 1e5 + a.s));
+      order.forEach((d, i) => { const c = T.cars[d.id]; if (c) c.pos = i + 1; });
+      if (sim.every(d => d.lap >= 4)) stopDemo();
+    }, 100);
+    updDemoBtn();
+  }
+  function stopDemo() { clearInterval(demoT); T.demo = false; T.cars = {}; T.sessionName = ""; updDemoBtn(); connect(); }
+  function updDemoBtn() { $("demoBtn").textContent = T.demo ? "Demo stoppen" : "Demo"; }
+  $("demoBtn").onclick = () => T.demo ? stopDemo() : startDemo();
+
+  // ---- Positionen berechnen und zeichnen
+  const nodes = {};
+  function estimate(c, now) {
+    if (!c.a) return null;
+    const ord = ORDER[c.rt], i = ord.indexOf(c.a), nxt = ord[i + 1];
+    const s0 = ANCH[c.rt][c.a];
+    if (!nxt) return { s: s0, stale: true };
+    const D = expect(c, c.a, nxt) * 1000, el = now - c.ta;
+    const f = Math.min(0.96, el / D);
+    return { s: s0 + f * (ANCH[c.rt][nxt] - s0), stale: el > D * 3 + 8000 };
+  }
+  function draw() {
+    const now = Date.now(), tr = tracked();
+    const list = Object.values(T.cars).filter(c => c.seen);
+    const seenIds = new Set();
+    list.sort((a, b) => (tr.includes(a.no) ? 1 : 0) - (tr.includes(b.no) ? 1 : 0));
+    for (const c of list) {
+      const e = estimate(c, now); if (!e) continue;
+      const [x, y] = at(R[c.rt], e.s), ti = tr.indexOf(c.no), mine = ti >= 0 && c.no !== "";
+      let n = nodes[c.id];
+      if (!n) {
+        n = nodes[c.id] = el("g", {}, carLayer);
+        n.c = el("circle", { r: 15 }, n); n.t = el("text", { "text-anchor": "middle", "dominant-baseline": "central", "font-weight": 800 }, n);
+      }
+      if (mine) carLayer.appendChild(n);
+      n.c.setAttribute("r", mine ? 24 : 15);
+      n.c.setAttribute("fill", mine ? COLORS[ti] : "#9aa1ab");
+      n.c.setAttribute("stroke", mine ? "#fff" : "#0b0d10"); n.c.setAttribute("stroke-width", mine ? 4 : 3);
+      n.t.setAttribute("font-size", mine ? 22 : 15); n.t.setAttribute("fill", mine && ti === 0 ? "#fff" : "#0b0d10");
+      n.t.textContent = c.no || "?";
+      n.setAttribute("opacity", e.stale ? 0.35 : mine ? 1 : 0.8);
+      n.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+      seenIds.add(c.id);
+    }
+    for (const id in nodes) if (!seenIds.has(id)) { nodes[id].remove(); delete nodes[id]; }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  function chips() {
+    const tr = tracked(), now = Date.now();
+    const st = T.demo ? "Demo" : T.live ? (T.last && now - T.last < 60000 ? "live" : "verbunden, keine Daten") : "nicht verbunden";
+    $("miniStat").innerHTML = `<i class="${T.demo || (T.live && T.last && now - T.last < 60000) ? "on" : ""}"></i>${T.demo ? "" : st}${T.sessionName ? (T.demo ? "" : " · ") + T.sessionName : ""}`;
+    if (!tr.some(Boolean)) { $("miniChips").innerHTML = `<button class="mchip set" id="miniSet">3 Fahrer festlegen</button>`; $("miniSet").onclick = () => $("setBtn").click(); return; }
+    $("miniChips").innerHTML = tr.map((no, i) => {
+      if (!no) return "";
+      const c = Object.values(T.cars).find(x => x.no === no);
+      const info = !c ? "noch keine Daten" : [c.pos ? "P" + c.pos : "", c.lap ? "Rd " + c.lap : "", c.jok ? "Joker ✓" : "Joker offen", c.gap && c.pos > 1 ? c.gap : ""].filter(Boolean).join(" · ");
+      return `<span class="mchip"><b style="background:${COLORS[i]};color:${i ? "#0b0d10" : "#fff"}">${no}</b><span>${c && c.name ? c.name.split(" ").slice(-1)[0] + " · " : ""}${info}</span></span>`;
+    }).join("");
+  }
+  setInterval(chips, 1000); chips();
+  window.addEventListener("rm-settings", () => { chips(); if (!T.demo) { try { ws && ws.close(); } catch {} connect(); } });
+  connect();
 }
 </script>
 </body>
