@@ -569,11 +569,17 @@
   function startDemo() {
     T.demo = true; if (ws) try { ws.close(); } catch {}
     T.cars = {}; T.keyOrder = {}; T.sectors = { a: { key: "a", name: "Ranking" }, b: { key: "b", name: "Inter 1" }, c: { key: "c", name: "Inter 2" }, j: { key: "j", name: "Joker" } };
-    T.sessionName = "Probelauf · RX1 Finale (simuliert)";
-    const LAPS = 6, NAMES = { "37": "Tamas Barati", "39": "Ivan Pina", "11": "Adam Kelo Gere" };
-    const nos = ["37", "39", "11", "5", "8", "14", "33", "71"];
-    const order0 = [...nos].sort(() => Math.random() - 0.5);
-    const sim = order0.map((no, i) => ({ id: "d" + i, no, name: NAMES[no] || "Fahrer " + no, pace: 48 + Math.random() * 5, s: -(i + 1) * 22, lap: 0, jl: 2 + Math.floor(Math.random() * 4), t0: 0, last: 0, best: 0, fin: false }));
+    T.sessionName = "Probelauf · World RX Finale Ungarn 2025 (nachgestellt)";
+    // echtes Ergebnis World RX Finale Nyirád, 20.07.2025 (Startreihenfolge): Nr, Name, Gesamtzeit, Joker-Runde, Joker-Rundenzeit, beste Runde
+    const LAPS = 6, REAL = [
+      ["1", "Johan Kristoffersson", 271.924, 6, 47.177, 44.086], ["68", "Niclas Grönholm", 285.235, 1, 52.313, 45.520],
+      ["96", "Ole Christian Veiby", 274.906, 5, 47.593, 44.358], ["12", "Klara Andersson", 281.755, 1, 51.134, 45.171],
+      ["21", "Timmy Hansen", 277.613, 4, 48.247, 44.541], ["18", "Juha Rytkönen", 284.786, 2, 49.177, 45.957]];
+    const sim = REAL.map(([no, name, tot, jl, jt, best], i) => {
+      const bl = jl === 3 ? 4 : 3, rest = (tot - jt - best) / 4;   // eine Runde = Bestzeit, Joker-Runde echt, Rest gleichmäßig
+      const lt = [1, 2, 3, 4, 5, 6].map(l => l === jl ? jt : l === bl ? best : rest);
+      return { id: "d" + i, no, name, tot, best0: best, lt, jl, s: -(Math.floor(i / 2) + 1) * 18 - (i % 2) * 4, lap: 0, t0: 0, last: 0, best: 0, fin: false, ft: 0 };
+    });
     sim.forEach(d => dispatch("resultUpdated", { id: d.id, no: d.no, name: d.name, result: { position: 0, laps: 0, jokerLaps: 0 } }));
     let prev = performance.now(), done = false;
     const start = prev + 3000;   // 3 s Startaufstellung, dann Grün
@@ -585,20 +591,21 @@
       sim.forEach(d => {
         if (d.fin) return;
         const rt = d.lap + 1 === d.jl ? "joker" : "main", r = R[rt];
-        const before = d.s; d.s += r.L / d.pace * dt * (0.9 + Math.random() * 0.2);
+        const before = d.s; d.s += r.L / d.lt[Math.min(d.lap, LAPS - 1)] * dt;
         const cross = (k, n) => { const s = ANCH[rt][k]; if (before < s && d.s >= s) dispatch("competitorIntermediate", { id: d.id, sectorKey: n, time: "0" }); };
         if (before >= 0) { cross("RANK", "a"); cross("I1", "b"); cross("I2", "c"); if (rt === "joker") cross("JOK", "j"); }
         if (before < 0 && d.s >= 0 && d.lap === 0 && !d.t0) { d.t0 = now; dispatch("competitorLapCompleted", { id: d.id }); }
         if (d.s >= r.L) {
-          d.s -= r.L; d.lap++; d.last = (now - d.t0) / 1000; d.t0 = now; if (!d.best || d.last < d.best) d.best = d.last;
+          d.lap++; d.last = d.lt[d.lap - 1]; d.t0 = now; if (!d.best || d.last < d.best) d.best = d.last;
+          d.s -= r.L;
           dispatch("competitorLapCompleted", { id: d.id });
           dispatch("resultUpdated", { id: d.id, no: d.no, name: d.name, result: { laps: d.lap, jokerLaps: d.lap >= d.jl ? 1 : 0 } });
-          if (d.lap >= LAPS) { d.fin = true; d.s = 0; if (T.cars[d.id]) T.cars[d.id].fin = true; }
+          if (d.lap >= LAPS) { d.fin = true; d.ft = d.tot; d.s = 0; if (T.cars[d.id]) T.cars[d.id].fin = true; }
         }
       });
-      const order = [...sim].sort((a, b) => (b.lap * 1e5 + b.s) - (a.lap * 1e5 + a.s));
+      const order = [...sim].sort((a, b) => (a.fin && b.fin) ? a.ft - b.ft : (b.lap * 1e5 + b.s) - (a.lap * 1e5 + a.s));
       order.forEach((d, i) => { const c = T.cars[d.id]; if (c) c.pos = i + 1; d.pos = i + 1; });
-      if (!done && sim.every(d => d.fin)) { done = true; setTimeout(() => T.demo && stopDemo(), 15000); }
+      if (!done && sim.every(d => d.fin)) { done = true; setTimeout(() => T.demo && stopDemo(), 20000); }
     }, 100);
     updDemoBtn();
     if (window.rmDemoStart) window.rmDemoStart();
@@ -755,13 +762,14 @@
     const S = window.__rmSim; if (!S || !box) return;
     const now = performance.now(), list = [...S.sim].sort((a, b) => a.pos - b.pos), lead = list[0];
     const prog = d => d.lap * S.L + Math.max(0, d.s);
-    const gap = d => d === lead ? (d.fin ? "Ziel" : "") : d.fin && lead.fin ? "+" + f(Math.max(0, (prog(lead) - prog(d)) / (S.L / d.pace))) : "+" + f(Math.max(0, (prog(lead) - prog(d)) / (S.L / d.pace)));
+    const pace = d => S.L / d.lt[Math.min(d.lap, S.LAPS - 1)];
+    const gap = d => d === lead ? (d.fin ? "Ziel" : "") : d.fin && lead.fin ? "+" + f(d.ft - lead.ft) : "+" + f(Math.max(0, (prog(lead) - prog(d)) / pace(d)));
     const state = now < S.start ? "Startaufstellung" : list.every(d => d.fin) ? "Ergebnis" : `Runde ${Math.min(S.LAPS, lead.lap + 1)}/${S.LAPS}`;
-    box.innerHTML = `<div class="simHd"><span class="simTag">PROBELAUF</span><b>RX1 Finale</b><span>${state}</span></div>
+    box.innerHTML = `<div class="simHd"><span class="simTag">PROBELAUF</span><b>World RX Finale · Nyirád 2025</b><span>${state}</span></div>
       <div class="simRow simTh"><span>P</span><span>Nr</span><span>Fahrer</span><span>Rd</span><span>Letzte</span><span>Beste</span><span>Abstand</span><span>J</span></div>` +
       list.map(d => { const co = window.__rmColorOf && window.__rmColorOf(d.no); return `<div class="simRow">
         <span>${d.pos}</span><span><b style="${co ? `background:${co[0]};color:${co[1]}` : ""}">${d.no}</b></span>
-        <span>${d.name}</span><span>${d.lap}</span><span>${f(d.last)}</span><span>${f(d.best)}</span><span>${gap(d)}</span><span>${d.lap >= d.jl ? "✓" : ""}</span></div>`; }).join("");
+        <span>${d.name}</span><span>${d.lap}</span><span>${f(d.last)}</span><span>${f(d.fin ? d.best0 : d.best)}</span><span>${gap(d)}</span><span>${d.lap >= d.jl ? "✓" : ""}</span></div>`; }).join("");
   }
   window.rmDemoStart = () => {
     const tb = $("timingBody"); box = document.createElement("div"); box.className = "simBox"; tb.appendChild(box);
