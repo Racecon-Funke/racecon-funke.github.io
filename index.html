@@ -77,6 +77,14 @@
   .fs:fullscreen, .fs:-webkit-full-screen { border-radius:0; }
   .ev, .clocks, #nowBar { display:none !important; }
   #schedBtn { margin-left:auto; } #schedBtn.flash { border-color:var(--acc); box-shadow:0 0 0 3px #e8202a55; }
+  .simBox { position:absolute; inset:0; background:var(--panel); overflow:auto; padding:8px 10px; font-variant-numeric:tabular-nums; z-index:2; }
+  .simHd { display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:13px; } .simHd span:last-child { margin-left:auto; color:var(--dim); }
+  .simTag { background:var(--acc); color:#fff; font-size:11px; font-weight:800; padding:2px 7px; border-radius:5px; letter-spacing:.05em; }
+  .simRow { display:grid; grid-template-columns:24px 44px minmax(0,1fr) 28px 66px 66px 66px 18px; gap:6px; align-items:center; padding:5px 4px; border-bottom:1px solid var(--line); font-size:13px; }
+  .simRow span:nth-child(3) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .simRow span:nth-child(n+4) { text-align:right; }
+  .simRow.simTh { color:var(--dim); font-size:11px; } .simRow.mine { background:#1b1f26; }
+  .simRow b { display:inline-flex; min-width:32px; height:22px; align-items:center; justify-content:center; border-radius:999px; background:#c3c8cf; color:#0b0d10; font-size:12px; }
+  .simLab { position:absolute; left:8px; top:8px; background:#e8202acc; color:#fff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; pointer-events:none; }
   header { position:relative; }
   .lc { margin-left:auto; display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; color:var(--dim); padding:6px 11px; border:1px solid var(--line); border-radius:999px; font-variant-numeric:tabular-nums; }
   .lc i { width:8px; height:8px; border-radius:50%; background:#555c66; } .lc.on { color:var(--ink); } .lc.on i { background:#3ddc6a; box-shadow:0 0 0 3px #3ddc6a33; }
@@ -138,7 +146,7 @@
 
   <section class="pane fs" id="map">
     <h2><span class="t">🗺 Strecke</span>
-      <button id="demoBtn" class="mm">Demo</button>
+      <button id="demoBtn" class="mm">▶ Probelauf</button>
       <button id="viewBtn">Satellit</button>
       <button id="layerBtn" class="sat">Karte</button>
       <button id="gpxBtn" class="sat">GPX</button>
@@ -557,36 +565,49 @@
   function startDemo() {
     T.demo = true; if (ws) try { ws.close(); } catch {}
     T.cars = {}; T.keyOrder = {}; T.sectors = { a: { key: "a", name: "Ranking" }, b: { key: "b", name: "Inter 1" }, c: { key: "c", name: "Inter 2" }, j: { key: "j", name: "Joker" } };
-    T.sessionName = "Demo · Qualifying (simuliert)";
-    const tr = tracked(), nos = [tr[0] || "11", tr[1] || "27", tr[2] || "92", "5", "8", "14", "33", "71"].slice(0, 8);
-    const sim = nos.map((no, i) => ({ id: "d" + i, no, pace: 49 + Math.random() * 5, s: -i * 35, lap: 0, jl: 1 + Math.floor(Math.random() * 3), last: 0 }));
-    sim.forEach(d => dispatch("resultUpdated", { id: d.id, no: d.no, name: "Fahrer " + d.no, result: { position: 0, laps: 0, jokerLaps: 0 } }));
-    let t0 = performance.now(), prev = t0;
+    T.sessionName = "Probelauf · RX1 Finale (simuliert)";
+    const LAPS = 6, NAMES = { "37": "Tamas Barati", "39": "Ivan Pina", "11": "Adam Kelo Gere" };
+    const tr = tracked(), nos = [tr[0] || "37", tr[1] || "39", tr[2] || "11", "5", "8", "14", "33", "71"];
+    const order0 = [...nos].sort(() => Math.random() - 0.5);
+    const sim = order0.map((no, i) => ({ id: "d" + i, no, name: NAMES[no] || "Fahrer " + no, pace: 48 + Math.random() * 5, s: -(i + 1) * 22, lap: 0, jl: 2 + Math.floor(Math.random() * 4), t0: 0, last: 0, best: 0, fin: false }));
+    sim.forEach(d => dispatch("resultUpdated", { id: d.id, no: d.no, name: d.name, result: { position: 0, laps: 0, jokerLaps: 0 } }));
+    let prev = performance.now(), done = false;
+    const start = prev + 3000;   // 3 s Startaufstellung, dann Grün
+    window.__rmSim = { sim, LAPS, L: R.main.L, start };
     clearInterval(demoT);
     demoT = setInterval(() => {
       const now = performance.now(), dt = (now - prev) / 1000; prev = now;
+      if (now < start) return;
       sim.forEach(d => {
+        if (d.fin) return;
         const rt = d.lap + 1 === d.jl ? "joker" : "main", r = R[rt];
         const before = d.s; d.s += r.L / d.pace * dt * (0.9 + Math.random() * 0.2);
         const cross = (k, n) => { const s = ANCH[rt][k]; if (before < s && d.s >= s) dispatch("competitorIntermediate", { id: d.id, sectorKey: n, time: "0" }); };
-        cross("RANK", "a"); cross("I1", "b"); cross("I2", "c"); if (rt === "joker") cross("JOK", "j");
-        if (d.s >= r.L) { d.s -= r.L; d.lap++; dispatch("competitorLapCompleted", { id: d.id }); dispatch("resultUpdated", { id: d.id, no: d.no, name: "Fahrer " + d.no, result: { laps: d.lap, jokerLaps: d.lap >= d.jl ? 1 : 0 } }); }
-        if (before < 0 && d.s >= 0 && d.lap === 0) { dispatch("competitorLapCompleted", { id: d.id }); }
+        if (before >= 0) { cross("RANK", "a"); cross("I1", "b"); cross("I2", "c"); if (rt === "joker") cross("JOK", "j"); }
+        if (before < 0 && d.s >= 0 && d.lap === 0 && !d.t0) { d.t0 = now; dispatch("competitorLapCompleted", { id: d.id }); }
+        if (d.s >= r.L) {
+          d.s -= r.L; d.lap++; d.last = (now - d.t0) / 1000; d.t0 = now; if (!d.best || d.last < d.best) d.best = d.last;
+          dispatch("competitorLapCompleted", { id: d.id });
+          dispatch("resultUpdated", { id: d.id, no: d.no, name: d.name, result: { laps: d.lap, jokerLaps: d.lap >= d.jl ? 1 : 0 } });
+          if (d.lap >= LAPS) { d.fin = true; d.s = 0; if (T.cars[d.id]) T.cars[d.id].fin = true; }
+        }
       });
       const order = [...sim].sort((a, b) => (b.lap * 1e5 + b.s) - (a.lap * 1e5 + a.s));
-      order.forEach((d, i) => { const c = T.cars[d.id]; if (c) c.pos = i + 1; });
-      if (sim.every(d => d.lap >= 4)) stopDemo();
+      order.forEach((d, i) => { const c = T.cars[d.id]; if (c) c.pos = i + 1; d.pos = i + 1; });
+      if (!done && sim.every(d => d.fin)) { done = true; setTimeout(() => T.demo && stopDemo(), 15000); }
     }, 100);
     updDemoBtn();
+    if (window.rmDemoStart) window.rmDemoStart();
   }
-  function stopDemo() { clearInterval(demoT); T.demo = false; T.cars = {}; T.sessionName = ""; updDemoBtn(); connect(); }
-  function updDemoBtn() { $("demoBtn").textContent = T.demo ? "Demo stoppen" : "Demo"; }
+  function stopDemo() { clearInterval(demoT); T.demo = false; T.cars = {}; T.sessionName = ""; window.__rmSim = null; updDemoBtn(); if (window.rmDemoStop) window.rmDemoStop(); connect(); }
+  function updDemoBtn() { $("demoBtn").textContent = T.demo ? "■ Probelauf beenden" : "▶ Probelauf"; }
   $("demoBtn").onclick = () => T.demo ? stopDemo() : startDemo();
 
   // ---- Positionen berechnen und zeichnen
   const nodes = {}, focus = new Set();   // angetippte Fahrer: alle anderen treten in den Hintergrund
   function estimate(c, now) {
     if (!c.a) return null;
+    if (c.fin) return { s: 1, stale: false };
     const ord = ORDER[c.rt], i = ord.indexOf(c.a), nxt = ord[i + 1];
     const s0 = ANCH[c.rt][c.a];
     if (!nxt) return { s: s0, stale: true };
@@ -708,6 +729,42 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") say(); });
   setInterval(show, 5000);
   connect();
+}
+</script>
+<script>
+// ---- Probelauf: simulierte Zeitentabelle und Aufzeichnung im Stream-Fenster
+{
+  const $ = id => document.getElementById(id);
+  const REPLAY = "To48Sm3vEUs";   // World RX Höljes 2025, Finale (Aufzeichnung)
+  const COL = { 0: "#e8202a", 1: "#29d3ff", 2: "#ffd400" };
+  let tick = null, box = null;
+  const f = s => s ? s.toFixed(3).replace(".", ",") : "–";
+  const tr = () => [...document.querySelectorAll("#miniChips [data-no]")].map(e => e.dataset.no);
+  function render() {
+    const S = window.__rmSim; if (!S || !box) return;
+    const now = performance.now(), list = [...S.sim].sort((a, b) => a.pos - b.pos), lead = list[0], t = tr();
+    const prog = d => d.lap * S.L + Math.max(0, d.s);
+    const gap = d => d === lead ? (d.fin ? "Ziel" : "") : d.fin && lead.fin ? "+" + f(Math.max(0, (prog(lead) - prog(d)) / (S.L / d.pace))) : "+" + f(Math.max(0, (prog(lead) - prog(d)) / (S.L / d.pace)));
+    const state = now < S.start ? "Startaufstellung" : list.every(d => d.fin) ? "Ergebnis" : `Runde ${Math.min(S.LAPS, lead.lap + 1)}/${S.LAPS}`;
+    box.innerHTML = `<div class="simHd"><span class="simTag">PROBELAUF</span><b>RX1 Finale</b><span>${state}</span></div>
+      <div class="simRow simTh"><span>P</span><span>Nr</span><span>Fahrer</span><span>Rd</span><span>Letzte</span><span>Beste</span><span>Abstand</span><span>J</span></div>` +
+      list.map(d => { const ti = t.indexOf(d.no); return `<div class="simRow${ti >= 0 ? " mine" : ""}">
+        <span>${d.pos}</span><span><b style="${ti >= 0 ? `background:${COL[ti]};color:${ti ? "#0b0d10" : "#fff"}` : ""}">${d.no}</b></span>
+        <span>${d.name}</span><span>${d.lap}</span><span>${f(d.last)}</span><span>${f(d.best)}</span><span>${gap(d)}</span><span>${d.lap >= d.jl ? "✓" : ""}</span></div>`; }).join("");
+  }
+  window.rmDemoStart = () => {
+    const tb = $("timingBody"); box = document.createElement("div"); box.className = "simBox"; tb.appendChild(box);
+    const sb = $("streamBody"); sb.innerHTML = "";
+    const fr = document.createElement("iframe");
+    fr.src = `https://www.youtube.com/embed/${REPLAY}?autoplay=1&mute=1&playsinline=1&start=30`; fr.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
+    fr.setAttribute("allowfullscreen", ""); fr.title = "Probelauf"; sb.appendChild(fr);
+    const lab = document.createElement("div"); lab.className = "simLab"; lab.textContent = "Probelauf · Aufzeichnung World RX Höljes 2025"; sb.appendChild(lab);
+    clearInterval(tick); tick = setInterval(render, 300); render();
+  };
+  window.rmDemoStop = () => {
+    clearInterval(tick); if (box) box.remove(); box = null;
+    const r = document.querySelector('[data-reload="stream"]'); if (r) r.click();
+  };
 }
 </script>
 </body>
