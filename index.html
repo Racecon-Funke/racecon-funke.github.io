@@ -77,7 +77,7 @@
   .fs:fullscreen, .fs:-webkit-full-screen { border-radius:0; }
   .ev, .clocks, #nowBar { display:none !important; }
   #schedBtn { margin-left:auto; } #schedBtn.flash { border-color:var(--acc); box-shadow:0 0 0 3px #e8202a55; }
-  #demoBtn { display:none !important; }
+  label:has(+ .drv), .drv { display:none !important; }
   .hp { color:var(--ink); text-decoration:none; font-size:13px; font-weight:600; padding:6px 11px; border:1px solid #333a45; border-radius:999px; background:#1d2128; white-space:nowrap; }
   .simBox { position:absolute; inset:0; background:var(--panel); overflow:auto; padding:8px 10px; font-variant-numeric:tabular-nums; z-index:2; }
   .simHd { display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:13px; } .simHd span:last-child { margin-left:auto; color:var(--dim); }
@@ -99,7 +99,8 @@
   .mtop { position:absolute; left:8px; right:8px; top:8px; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
   #miniStat { font-size:12px; color:var(--dim); display:flex; align-items:center; gap:6px; }
   #miniStat i { width:8px; height:8px; border-radius:50%; background:#555c66; } #miniStat i.on { background:#3ddc6a; box-shadow:0 0 0 3px #3ddc6a33; }
-  #miniChips { display:flex; flex-direction:column; align-items:flex-start; gap:5px; }
+  #miniChips { display:flex; flex-direction:row; flex-wrap:wrap; align-items:flex-end; gap:5px; margin-top:auto; }
+  .mtop { bottom:8px; }
   .mchip { pointer-events:auto; display:inline-flex; align-items:center; gap:7px; background:#14171cdd; border:1px solid var(--line); border-radius:999px; padding:3px 10px 3px 3px; font-size:12px; font-variant-numeric:tabular-nums; }
   .mchip b { min-width:30px; height:24px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; padding:0 6px; }
   .mchip.set { padding:6px 12px; color:var(--ink); }
@@ -570,7 +571,7 @@
     T.cars = {}; T.keyOrder = {}; T.sectors = { a: { key: "a", name: "Ranking" }, b: { key: "b", name: "Inter 1" }, c: { key: "c", name: "Inter 2" }, j: { key: "j", name: "Joker" } };
     T.sessionName = "Probelauf · RX1 Finale (simuliert)";
     const LAPS = 6, NAMES = { "37": "Tamas Barati", "39": "Ivan Pina", "11": "Adam Kelo Gere" };
-    const tr = tracked(), nos = [tr[0] || "37", tr[1] || "39", tr[2] || "11", "5", "8", "14", "33", "71"];
+    const nos = ["37", "39", "11", "5", "8", "14", "33", "71"];
     const order0 = [...nos].sort(() => Math.random() - 0.5);
     const sim = order0.map((no, i) => ({ id: "d" + i, no, name: NAMES[no] || "Fahrer " + no, pace: 48 + Math.random() * 5, s: -(i + 1) * 22, lap: 0, jl: 2 + Math.floor(Math.random() * 4), t0: 0, last: 0, best: 0, fin: false }));
     sim.forEach(d => dispatch("resultUpdated", { id: d.id, no: d.no, name: d.name, result: { position: 0, laps: 0, jokerLaps: 0 } }));
@@ -607,7 +608,16 @@
   $("demoBtn").onclick = () => T.demo ? stopDemo() : startDemo();
 
   // ---- Positionen berechnen und zeichnen
-  const nodes = {}, focus = new Set();   // angetippte Fahrer: alle anderen treten in den Hintergrund
+  // jedes Auto im Lauf bekommt eine eigene Farbe; Tipp auf den Fahrer links blendet ihn klein/grau aus
+  const nodes = {}, hid = new Set();
+  const PAL = [["#e8202a", "#fff"], ["#29d3ff", "#0b0d10"], ["#ffd400", "#0b0d10"], ["#3ddc6a", "#0b0d10"], ["#ff8a1f", "#0b0d10"], ["#b57bff", "#fff"], ["#ff5fb2", "#0b0d10"], ["#ffffff", "#0b0d10"], ["#2f7bff", "#fff"], ["#a8e05a", "#0b0d10"]];
+  let colRef = null, colMap = new Map();
+  function colOf(c) {
+    if (colRef !== T.cars) { colRef = T.cars; colMap = new Map(); hid.clear(); }
+    if (!colMap.has(c.id)) colMap.set(c.id, PAL[colMap.size % PAL.length]);
+    return colMap.get(c.id);
+  }
+  window.__rmColorOf = no => { const c = Object.values(T.cars).find(x => x.no === no); return c && !hid.has(c.id) ? colOf(c) : null; };
   function estimate(c, now) {
     if (!c.a) return null;
     if (c.fin) return { s: 1, stale: false };
@@ -619,26 +629,25 @@
     return { s: s0 + f * (ANCH[c.rt][nxt] - s0), stale: el > D * 3 + 8000 };
   }
   function draw() {
-    const now = Date.now(), tr = tracked();
+    const now = Date.now();
     const list = Object.values(T.cars).filter(c => c.seen);
     const seenIds = new Set();
-    list.sort((a, b) => (tr.includes(a.no) ? 1 : 0) - (tr.includes(b.no) ? 1 : 0));
+    list.sort((a, b) => (hid.has(b.id) ? 1 : 0) - (hid.has(a.id) ? 1 : 0));
     for (const c of list) {
       const e = estimate(c, now); if (!e) continue;
-      const [x, y] = at(R[c.rt], e.s), ti = tr.indexOf(c.no), mine = ti >= 0 && c.no !== "";
+      const [x, y] = at(R[c.rt], e.s), [bgc, fgc] = colOf(c), off = hid.has(c.id);
       let n = nodes[c.id];
       if (!n) {
         n = nodes[c.id] = el("g", {}, carLayer);
         n.c = el("circle", { r: 15 }, n); n.t = el("text", { "text-anchor": "middle", "dominant-baseline": "central", "font-weight": 800 }, n);
       }
-      const bg = focus.size > 0 && !focus.has(c.no), big = !bg && (mine || focus.has(c.no));
-      if (!bg) carLayer.appendChild(n); if (big) carLayer.appendChild(n);
-      n.c.setAttribute("r", bg ? 9 : big ? 24 : 18);
-      n.c.setAttribute("fill", mine && !bg ? COLORS[ti] : bg ? "#5d646e" : "#c3c8cf");
-      n.c.setAttribute("stroke", big ? "#fff" : "#0b0d10"); n.c.setAttribute("stroke-width", bg ? 2 : big ? 4 : 3);
-      n.t.setAttribute("font-size", bg ? 0 : big ? 22 : 17); n.t.setAttribute("fill", mine && ti === 0 && !bg ? "#fff" : "#0b0d10");
+      carLayer.appendChild(n);
+      n.c.setAttribute("r", off ? 9 : 21);
+      n.c.setAttribute("fill", off ? "#5d646e" : bgc);
+      n.c.setAttribute("stroke", off ? "#0b0d10" : "#0b0d10"); n.c.setAttribute("stroke-width", off ? 2 : 3);
+      n.t.setAttribute("font-size", off ? 0 : 19); n.t.setAttribute("fill", fgc);
       n.t.textContent = c.no || "?";
-      n.setAttribute("opacity", e.stale ? 0.3 : bg ? 0.55 : 1);
+      n.setAttribute("opacity", e.stale ? 0.3 : off ? 0.5 : 1);
       n.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
       seenIds.add(c.id);
     }
@@ -648,22 +657,22 @@
   requestAnimationFrame(draw);
 
   function chips() {
-    const tr = tracked(), now = Date.now();
+    const now = Date.now();
     const st = T.demo ? "Demo" : T.live ? (T.last && now - T.last < 60000 ? "live" : "verbunden, keine Daten") : "nicht verbunden";
     $("miniStat").innerHTML = `<i class="${T.demo || (T.live && T.last && now - T.last < 60000) ? "on" : ""}"></i>${T.demo ? "" : st}${T.sessionName ? (T.demo ? "" : " · ") + T.sessionName : ""}`;
-    if (!tr.some(Boolean)) { $("miniChips").innerHTML = `<button class="mchip set" id="miniSet">3 Fahrer festlegen</button>`; $("miniSet").onclick = () => $("setBtn").click(); return; }
-    $("miniChips").innerHTML = tr.map((no, i) => {
-      if (!no) return "";
-      const c = Object.values(T.cars).find(x => x.no === no);
-      const info = !c ? "noch keine Daten" : [c.pos ? "P" + c.pos : "", c.lap ? "Rd " + c.lap : "", c.jok ? "Joker ✓" : "Joker offen", c.gap && c.pos > 1 ? c.gap : ""].filter(Boolean).join(" · ");
-      return `<span class="mchip${focus.size ? (focus.has(no) ? " on" : " off") : ""}" data-no="${no}"><b style="background:${COLORS[i]};color:${i ? "#0b0d10" : "#fff"}">${no}</b><span>${c && c.name ? c.name.split(" ").slice(-1)[0] + " · " : ""}${info}</span></span>`;
-    }).join("") + (focus.size ? `<span class="mchip all">Alle zeigen</span>` : "");
+    const list = Object.values(T.cars).filter(c => c.seen && c.no).sort((a, b) => (+a.pos || 99) - (+b.pos || 99) || (+a.no - +b.no));
+    if (!list.length) { $("miniChips").innerHTML = ""; return; }
+    $("miniChips").innerHTML = list.map(c => {
+      const [bgc, fgc] = colOf(c), off = hid.has(c.id);
+      const info = [c.pos ? "P" + c.pos : "", c.lap ? "Rd " + c.lap : "", c.jok ? "J ✓" : ""].filter(Boolean).join(" · ");
+      return `<span class="mchip${off ? " off" : ""}" data-no="${c.id}"><b style="background:${off ? "#5d646e" : bgc};color:${off ? "#c3c8cf" : fgc}">${c.no}</b><span>${c.name ? c.name.split(" ").slice(-1)[0] + (info ? " · " : "") : ""}${info}</span></span>`;
+    }).join("") + (hid.size ? `<span class="mchip all">Alle zeigen</span>` : "");
   }
   setInterval(chips, 1000); chips();
   $("miniChips").addEventListener("click", e => {
     const ch = e.target.closest("[data-no]"), all = e.target.closest(".all");
-    if (ch) { const no = ch.dataset.no; focus.has(no) ? focus.delete(no) : focus.add(no); chips(); }
-    else if (all) { focus.clear(); chips(); }
+    if (ch) { const id = ch.dataset.no; hid.has(id) ? hid.delete(id) : hid.add(id); chips(); }
+    else if (all) { hid.clear(); chips(); }
   });
   window.addEventListener("rm-settings", () => { chips(); if (!T.demo) { try { ws && ws.close(); } catch {} connect(); } });
   connect();
@@ -742,17 +751,16 @@
   const COL = { 0: "#e8202a", 1: "#29d3ff", 2: "#ffd400" };
   let tick = null, box = null;
   const f = s => s ? s.toFixed(3).replace(".", ",") : "–";
-  const tr = () => [...document.querySelectorAll("#miniChips [data-no]")].map(e => e.dataset.no);
   function render() {
     const S = window.__rmSim; if (!S || !box) return;
-    const now = performance.now(), list = [...S.sim].sort((a, b) => a.pos - b.pos), lead = list[0], t = tr();
+    const now = performance.now(), list = [...S.sim].sort((a, b) => a.pos - b.pos), lead = list[0];
     const prog = d => d.lap * S.L + Math.max(0, d.s);
     const gap = d => d === lead ? (d.fin ? "Ziel" : "") : d.fin && lead.fin ? "+" + f(Math.max(0, (prog(lead) - prog(d)) / (S.L / d.pace))) : "+" + f(Math.max(0, (prog(lead) - prog(d)) / (S.L / d.pace)));
     const state = now < S.start ? "Startaufstellung" : list.every(d => d.fin) ? "Ergebnis" : `Runde ${Math.min(S.LAPS, lead.lap + 1)}/${S.LAPS}`;
     box.innerHTML = `<div class="simHd"><span class="simTag">PROBELAUF</span><b>RX1 Finale</b><span>${state}</span></div>
       <div class="simRow simTh"><span>P</span><span>Nr</span><span>Fahrer</span><span>Rd</span><span>Letzte</span><span>Beste</span><span>Abstand</span><span>J</span></div>` +
-      list.map(d => { const ti = t.indexOf(d.no); return `<div class="simRow${ti >= 0 ? " mine" : ""}">
-        <span>${d.pos}</span><span><b style="${ti >= 0 ? `background:${COL[ti]};color:${ti ? "#0b0d10" : "#fff"}` : ""}">${d.no}</b></span>
+      list.map(d => { const co = window.__rmColorOf && window.__rmColorOf(d.no); return `<div class="simRow">
+        <span>${d.pos}</span><span><b style="${co ? `background:${co[0]};color:${co[1]}` : ""}">${d.no}</b></span>
         <span>${d.name}</span><span>${d.lap}</span><span>${f(d.last)}</span><span>${f(d.best)}</span><span>${gap(d)}</span><span>${d.lap >= d.jl ? "✓" : ""}</span></div>`; }).join("");
   }
   window.rmDemoStart = () => {
