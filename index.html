@@ -89,6 +89,8 @@
   .mchip { pointer-events:auto; display:inline-flex; align-items:center; gap:7px; background:#14171cdd; border:1px solid var(--line); border-radius:999px; padding:3px 10px 3px 3px; font-size:12px; font-variant-numeric:tabular-nums; }
   .mchip b { min-width:30px; height:24px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; font-size:13px; padding:0 6px; }
   .mchip.set { padding:6px 12px; color:var(--ink); }
+  .mchip[data-no] { cursor:pointer; -webkit-tap-highlight-color:transparent; } .mchip.on { border-color:#fff; box-shadow:0 0 0 2px #ffffff40; } .mchip.off { opacity:.45; }
+  .mchip.all { padding:5px 12px; color:var(--dim); cursor:pointer; }
   .drv { display:flex; gap:8px; } .drv input { text-align:center; }
   .leaflet-control-attribution { font-size:10px; }
   @media (orientation: portrait), (max-width: 820px) {
@@ -576,7 +578,7 @@
   $("demoBtn").onclick = () => T.demo ? stopDemo() : startDemo();
 
   // ---- Positionen berechnen und zeichnen
-  const nodes = {};
+  const nodes = {}, focus = new Set();   // angetippte Fahrer: alle anderen treten in den Hintergrund
   function estimate(c, now) {
     if (!c.a) return null;
     const ord = ORDER[c.rt], i = ord.indexOf(c.a), nxt = ord[i + 1];
@@ -599,13 +601,14 @@
         n = nodes[c.id] = el("g", {}, carLayer);
         n.c = el("circle", { r: 15 }, n); n.t = el("text", { "text-anchor": "middle", "dominant-baseline": "central", "font-weight": 800 }, n);
       }
-      if (mine) carLayer.appendChild(n);
-      n.c.setAttribute("r", mine ? 24 : 15);
-      n.c.setAttribute("fill", mine ? COLORS[ti] : "#9aa1ab");
-      n.c.setAttribute("stroke", mine ? "#fff" : "#0b0d10"); n.c.setAttribute("stroke-width", mine ? 4 : 3);
-      n.t.setAttribute("font-size", mine ? 22 : 15); n.t.setAttribute("fill", mine && ti === 0 ? "#fff" : "#0b0d10");
+      const bg = focus.size > 0 && !focus.has(c.no), big = !bg && (mine || focus.has(c.no));
+      if (!bg) carLayer.appendChild(n); if (big) carLayer.appendChild(n);
+      n.c.setAttribute("r", bg ? 9 : big ? 24 : 18);
+      n.c.setAttribute("fill", mine && !bg ? COLORS[ti] : bg ? "#5d646e" : "#c3c8cf");
+      n.c.setAttribute("stroke", big ? "#fff" : "#0b0d10"); n.c.setAttribute("stroke-width", bg ? 2 : big ? 4 : 3);
+      n.t.setAttribute("font-size", bg ? 0 : big ? 22 : 17); n.t.setAttribute("fill", mine && ti === 0 && !bg ? "#fff" : "#0b0d10");
       n.t.textContent = c.no || "?";
-      n.setAttribute("opacity", e.stale ? 0.35 : mine ? 1 : 0.8);
+      n.setAttribute("opacity", e.stale ? 0.3 : bg ? 0.55 : 1);
       n.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
       seenIds.add(c.id);
     }
@@ -623,10 +626,15 @@
       if (!no) return "";
       const c = Object.values(T.cars).find(x => x.no === no);
       const info = !c ? "noch keine Daten" : [c.pos ? "P" + c.pos : "", c.lap ? "Rd " + c.lap : "", c.jok ? "Joker ✓" : "Joker offen", c.gap && c.pos > 1 ? c.gap : ""].filter(Boolean).join(" · ");
-      return `<span class="mchip"><b style="background:${COLORS[i]};color:${i ? "#0b0d10" : "#fff"}">${no}</b><span>${c && c.name ? c.name.split(" ").slice(-1)[0] + " · " : ""}${info}</span></span>`;
-    }).join("");
+      return `<span class="mchip${focus.size ? (focus.has(no) ? " on" : " off") : ""}" data-no="${no}"><b style="background:${COLORS[i]};color:${i ? "#0b0d10" : "#fff"}">${no}</b><span>${c && c.name ? c.name.split(" ").slice(-1)[0] + " · " : ""}${info}</span></span>`;
+    }).join("") + (focus.size ? `<span class="mchip all">Alle zeigen</span>` : "");
   }
   setInterval(chips, 1000); chips();
+  $("miniChips").addEventListener("click", e => {
+    const ch = e.target.closest("[data-no]"), all = e.target.closest(".all");
+    if (ch) { const no = ch.dataset.no; focus.has(no) ? focus.delete(no) : focus.add(no); chips(); }
+    else if (all) { focus.clear(); chips(); }
+  });
   window.addEventListener("rm-settings", () => { chips(); if (!T.demo) { try { ws && ws.close(); } catch {} connect(); } });
   connect();
 }
