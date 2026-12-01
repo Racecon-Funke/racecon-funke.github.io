@@ -82,6 +82,7 @@
   #soon { flex:none; display:flex; align-items:center; justify-content:center; gap:6px 12px; flex-wrap:wrap; padding:7px 12px; background:linear-gradient(90deg, #3a1214, #14171c 50%, #3a1214); border-bottom:1px solid var(--line); font-size:14px; text-align:center; }
   #soon[hidden] { display:none; } #soon b { font-variant-numeric:tabular-nums; color:#fff; }
   .stag { background:var(--acc); color:#fff; font-size:11px; font-weight:800; letter-spacing:.08em; padding:3px 8px; border-radius:5px; } .ssub { color:var(--dim); font-size:12px; }
+  #setBtn { display:none !important; } body.admin #setBtn { display:inline-flex !important; }
   .simBox { position:absolute; inset:0; background:var(--panel); overflow:auto; padding:8px 10px; font-variant-numeric:tabular-nums; z-index:2; }
   .simHd { display:flex; align-items:center; gap:10px; margin-bottom:6px; font-size:13px; } .simHd span:last-child { margin-left:auto; color:var(--dim); }
   .simTag { background:var(--acc); color:#fff; font-size:11px; font-weight:800; padding:2px 7px; border-radius:5px; letter-spacing:.05em; }
@@ -215,6 +216,18 @@
   </div>
 </dialog>
 
+<script>
+// ---- Einstellungen (⚙︎ Links) nur auf freigeschalteten Geräten: einmal ?admin=rc-gez5dvae aufrufen, ?admin=aus sperrt wieder
+{
+  try {
+    const u = new URL(location.href), q = u.searchParams.get("admin");
+    if (q === "rc-gez5dvae") localStorage.setItem("rm-admin", "1");
+    if (q === "aus") localStorage.removeItem("rm-admin");
+    if (q !== null) { u.searchParams.delete("admin"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
+    if (localStorage.getItem("rm-admin") === "1") document.body.classList.add("admin");
+  } catch {}
+}
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
