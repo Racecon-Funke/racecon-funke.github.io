@@ -204,7 +204,7 @@
   <div class="hint">Manche Timing-Seiten erlauben keine Einbettung. Dann bleibt das Feld leer – „↗ Öffnen“ zeigt sie in einem neuen Tab.</div>
   <label class="f" for="inStream">Livestream (YouTube-Link oder Kanal-ID)</label>
   <input type="text" id="inStream" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off">
-  <div class="hint">Leer lassen = automatisch der aktuelle Livestream des offiziellen FIA-Rallycross-Kanals.</div>
+  <div class="hint">Leer lassen = automatisch der passende FIA-Livestream nach Zeitplan.</div>
   <label class="f">Mini-Map: 3 Fahrer verfolgen (Startnummern)</label>
   <div class="drv"><input type="text" id="inDrv1" inputmode="numeric" placeholder="37 (Rot)" style="border-color:#e8202a"><input type="text" id="inDrv2" inputmode="numeric" placeholder="39 (Blau)" style="border-color:#29d3ff"><input type="text" id="inDrv3" inputmode="numeric" placeholder="11 (Gelb)" style="border-color:#ffd400"></div>
   <label class="f" for="inEv">TSL-Event (Live-Timing-Quelle der Mini-Map)</label>
@@ -243,12 +243,28 @@
   const tick = () => { const d = new Date(); $("cJkt").textContent = fJ.format(d); $("cDe").textContent = fD.format(d); };
   tick(); setInterval(tick, 1000);
 
+  // ---- FIA-Livestreams Jakarta (YouTube @fiarallycross), geplante Startzeit in UTC.
+  // Die Seite wechselt automatisch: 20 Minuten vor dem Start wird der nächste Stream gezeigt (YouTube-Warteraum mit Countdown).
+  const STREAMS = [
+    ["QeELWCMOoSc", Date.UTC(2026, 11, 5, 5, 0), "Superpole"],        // Sa 06:00 DE
+    ["mU2CHV6Nqc4", Date.UTC(2026, 11, 5, 7, 30), "Qualifying 1"],    // Sa 08:30 DE
+    ["ZpRb-rWCks0", Date.UTC(2026, 11, 5, 9, 0), "Qualifying 2"],     // Sa 10:00 DE
+    ["8L50zTwYtdo", Date.UTC(2026, 11, 6, 3, 30), "Qualifying 3"],    // So 04:30 DE
+    ["3l3uLg2aqrU", Date.UTC(2026, 11, 6, 5, 0), "Qualifying 4"],     // So 06:00 DE
+    ["f7YTTaQKp2c", Date.UTC(2026, 11, 6, 7, 30), "Semi-Finals & Finals"] // So 08:30 DE
+  ];
+  const autoStream = () => { const t = Date.now() + 20 * 60e3; let id = STREAMS[0][0]; for (const [v, st] of STREAMS) if (st <= t) id = v; return id; };
+  let curAuto = null;
+  setInterval(() => {
+    if (store.get("stream").trim() || document.querySelector(".simBox")) return;   // eigener Link gesetzt oder Probelauf aktiv
+    if (autoStream() !== curAuto) renderStream();
+  }, 30000);
+
   // ---- Livestream: YouTube-Link, Video-ID oder Kanal-ID in eine Einbettung umwandeln
   function streamEmbed(s) {
     s = (s || "").trim();
     let m;
-    if (!s) return { embed: `https://www.youtube.com/embed/live_stream?channel=${FIA_CHANNEL}&autoplay=1&mute=1&playsinline=1`,
-                     open: `https://www.youtube.com/channel/${FIA_CHANNEL}/live` };
+    if (!s) { const id = autoStream(); return { embed: `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1`, open: `https://www.youtube.com/watch?v=${id}` }; }
     if ((m = /^(UC[\w-]{22})$/.exec(s)) || (m = /youtube\.com\/channel\/(UC[\w-]{22})/.exec(s)))
       return { embed: `https://www.youtube.com/embed/live_stream?channel=${m[1]}&autoplay=1&mute=1&playsinline=1`, open: `https://www.youtube.com/channel/${m[1]}/live` };
     if ((m = /(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/.exec(s)) || (m = /^([\w-]{11})$/.exec(s)))
@@ -263,6 +279,7 @@
     body.appendChild(f);
   }
   function renderStream() {
+    curAuto = autoStream();
     const s = streamEmbed(store.get("stream"));
     frame($("streamBody"), s.embed, "Livestream"); $("streamOpen").href = s.open;
   }
@@ -855,7 +872,7 @@
     "Links einstellen": "Settings", "Live-Timing (Link vom Veranstalter oder Zeitnehmer)": "Live timing (link from organiser or timekeeper)",
     "Manche Timing-Seiten erlauben keine Einbettung. Dann bleibt das Feld leer – „↗ Öffnen“ zeigt sie in einem neuen Tab.": "Some timing pages can't be embedded. The panel then stays empty – “↗ Open” shows them in a new tab.",
     "Livestream (YouTube-Link oder Kanal-ID)": "Livestream (YouTube link or channel ID)",
-    "Leer lassen = automatisch der aktuelle Livestream des offiziellen FIA-Rallycross-Kanals.": "Leave empty = current livestream of the official FIA Rallycross channel.",
+    "Leer lassen = automatisch der passende FIA-Livestream nach Zeitplan.": "Leave empty = the matching FIA livestream is chosen automatically by schedule.",
     "TSL-Event (Live-Timing-Quelle der Mini-Map)": "TSL event (live timing source for the mini map)",
     "Standard": "Default", "Abbrechen": "Cancel", "Übernehmen": "Apply", "Zeitplan": "Schedule",
     "Alle Klassen": "All classes", "Alle": "All", "Klasse": "Class", "Programm": "Session", "Läufe": "Heats", "DE": "CET",
