@@ -416,6 +416,13 @@
     day = up ? up.d : 6; if (day < 4 && t < ts(4, "00:00")) day = 4;
     $("sched").showModal(); renderSched();
   }
+  // Live-Timing-Fenster 2–3 Minuten vor jedem Lauf neu laden: Chronomoto zeigt zwischen den Sessions „Event not live“
+  let lastTimingReload = 0;
+  setInterval(() => {
+    const t = Date.now();
+    if (t - lastTimingReload < 90e3) return;
+    if (EV.some(e => e.s != null && racing(e) && t >= e.s - 3 * 60e3 && t < e.s - 2 * 60e3)) { lastTimingReload = t; renderTiming(); }
+  }, 30000);
   $("nowBar").onclick = openSched; $("schedBtn").onclick = openSched;
   $("schedClose").onclick = () => $("sched").close();
   $("dayTabs").onclick = e => { const b = e.target.closest("button"); if (b) { day = +b.dataset.day; renderSched(); } };
