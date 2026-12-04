@@ -603,7 +603,7 @@
   function connect() {
     if (T.demo) return;
     clearTimeout(retryT);
-    const ev = store.get("tslEvent").trim() || "WorldRX";
+    const ev = store.get("tslEvent").trim() || "WorldCup2026_WRX";   // eventIdentifier aus /results/api/events/WorldRX
     try { ws = new WebSocket("wss://livetiming.tsl-timing.com/results/live"); } catch { retryT = setTimeout(connect, 10000); return; }
     let shook = false;
     ws.onopen = () => ws.send(JSON.stringify({ protocol: "json", version: 1 }) + "\x1e");
