@@ -359,7 +359,7 @@
   // Zeitplan kommt aus schedule.json (wird bei Änderungen dort aktualisiert); eingebaute Kopie als Rückfall
   let S = [];   // kommt aus schedule.json
   let SVER = "";
-  const CLS = { RX1: "RX1", RX5: "RX5", S1: "Support 1", S2: "Support 2", S3: "Support 3", FIA: "FIA", ALL: "Alle", X: "" };
+  const CLS = { RX1: "RX1", RX5: "RX5", S1: "FWD", S2: "Rally4", S3: "UTV", FIA: "FIA", ALL: "Alle", X: "" };
   const DAYS = { 1: "Di 01.12.", 2: "Mi 02.12.", 3: "Do 03.12.", 4: "Fr 04.12.", 5: "Sa 05.12.", 6: "So 06.12." };
   const ts = (d, hm) => { if (!hm) return null; const [h, m] = hm.split(":").map(Number); return Date.UTC(2026, 11, d, h - 7, m); };   // WIB → UTC
   const mkEV = () => S.map(([d, a, b, c, act, heats, laps]) => ({ d, s: ts(d, a), e: ts(d, b) || (ts(d, a) != null ? ts(d, a) + 60e3 : null), a, c, act, heats, laps }));
@@ -888,7 +888,11 @@
     "Fahrerbesprechung (Media Centre)": "Drivers' briefing (Media Centre)", "Medienbesprechung (Zeit folgt)": "Media briefing (time TBC)",
     "CLO im Dienst · Tanken 08–19 Uhr": "CLO on duty · refuelling 08–19", "CLO im Dienst · Tanken 08–18 Uhr": "CLO on duty · refuelling 08–18",
     "1. Sportkommissare-Sitzung": "1st stewards' meeting", "Sportkommissare-Sitzung": "Stewards' meeting",
-    "Autogrammstunde": "Autograph session", "TV-Interviews": "TV interviews", "Siegerehrung (ca.)": "Podium ceremony (approx.)"
+    "Autogrammstunde": "Autograph session", "TV-Interviews": "TV interviews", "Siegerehrung (ca.)": "Podium ceremony (approx.)",
+    "Container entladen (hinter Support-Fahrerlager)": "Unload containers (behind support paddock)", "Papierabnahme (IMI Office)": "Administrative checks (IMI Office)",
+    "Medienbesprechung (Media Tent)": "Media briefing (Media Tent)", "Fahrerbesprechung (Briefing Tent)": "Drivers' briefing (Briefing Tent)",
+    "Streckenfoto": "Track photo", "Fan-Aktion (Ancol Beach)": "Fan activation (Ancol Beach)", "Qualifying 1 Startplatzwahl": "Qualifying 1 grid pick",
+    "Offizieller Zeitplan (Supplementary Regulations Part 2) – Zeiten können sich noch ändern": "Official schedule (Supplementary Regulations Part 2) – times may still change"
   };
   const DAY = { Di: "Tue", Mi: "Wed", Do: "Thu", Fr: "Fri", Sa: "Sat", So: "Sun" };
   const RX = [
