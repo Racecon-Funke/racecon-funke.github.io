@@ -176,13 +176,14 @@
 
   <section class="pane fs" id="map">
     <h2><span class="t">🗺 Strecke</span>
+      <button id="tslBtn">Eigene Karte (Schätzung)</button>
       <button id="demoBtn" class="mm">▶ Probelauf</button>
       <button id="viewBtn">Satellit</button>
       <button id="layerBtn" class="sat">Karte</button>
       <button id="gpxBtn" class="sat">GPX</button>
       <button id="centerBtn" class="sat">⌖</button>
       <button data-fs="map">⛶</button></h2>
-    <div class="body"><div id="mapEl"></div>
+    <div class="body" style="position:relative"><div id="tslMap" hidden></div><div id="mapEl"></div>
       <div id="miniWrap"><svg id="mini" viewBox="130 30 1190 890" preserveAspectRatio="xMidYMid meet"></svg>
         <div class="mtop"><div id="miniStat"></div><div id="miniChips"></div></div></div></div>
     <input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
@@ -421,7 +422,7 @@
   setInterval(() => {
     const t = Date.now();
     if (t - lastTimingReload < 90e3) return;
-    if (EV.some(e => e.s != null && racing(e) && t >= e.s - 3 * 60e3 && t < e.s - 2 * 60e3)) { lastTimingReload = t; renderTiming(); }
+    if (EV.some(e => e.s != null && racing(e) && t >= e.s - 3 * 60e3 && t < e.s - 2 * 60e3)) { lastTimingReload = t; renderTiming(); if (window.rmReloadTsl) rmReloadTsl(); }
   }, 30000);
   $("nowBar").onclick = openSched; $("schedBtn").onclick = openSched;
   $("schedClose").onclick = () => $("sched").close();
@@ -865,7 +866,7 @@
   const EN = {
     "📅 Zeitplan": "📅 Schedule", "🗺 Strecke": "🗺 Track", "⏱ Live-Timing": "⏱ Live Timing", "Strecke": "Track", "Live-Timing": "Live Timing", "↗ Öffnen": "↗ Open",
     "▶ Probelauf": "▶ Demo run", "■ Probelauf beenden": "■ Stop demo", "Satellit": "Satellite", "Karte": "Map",
-    "nicht verbunden": "not connected", "verbunden, keine Daten": "connected, no data", "Alle zeigen": "Show all",
+    "nicht verbunden": "not connected", "verbunden, keine Daten": "connected, no data", "Alle zeigen": "Show all", "Eigene Karte (Schätzung)": "Own map (estimate)", "Offizielle TSL-Karte": "Official TSL map",
     "Probelauf · World RX Finale Ungarn 2025 (nachgestellt)": "Demo run · World RX Final Hungary 2025 (re-created)",
     "· Probelauf · World RX Finale Ungarn 2025 (nachgestellt)": "· Demo run · World RX Final Hungary 2025 (re-created)",
     "Probelauf · Aufzeichnung World RX Ungarn 2025": "Demo run · recording World RX Hungary 2025",
@@ -938,6 +939,21 @@
   }
   new MutationObserver(() => { if (!busy) apply(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
   document.getElementById("langBtn").onclick = () => { lang = lang === "en" ? "de" : "en"; try { localStorage.setItem("rm-lang", lang); } catch {} apply(); };
+  apply();
+}
+</script>
+<style>#tslMap{position:absolute;inset:0;z-index:30;background:#0b0d12}#tslMap[hidden]{display:none}#tslMap iframe{width:100%;height:100%;border:0;display:block}</style>
+<script>
+// ---- Offizielle TSL-Streckenkarte (echte Fahrzeugpositionen aus dem TSL-Tracking) – Standardansicht im Strecken-Fenster
+{
+  const box = document.getElementById("tslMap"), btn = document.getElementById("tslBtn");
+  const SRC = "https://livetiming.tsl-timing.com/WorldRX/tracking";
+  let on = true; try { on = localStorage.getItem("rm-tslmap") !== "0"; } catch {}
+  const load = () => { box.innerHTML = '<iframe src="' + SRC + '" title="TSL Tracking" allow="fullscreen"></iframe>'; };
+  const apply = () => { box.hidden = !on; btn.textContent = on ? "Eigene Karte (Schätzung)" : "Offizielle TSL-Karte"; if (on && !box.firstChild) load(); };
+  btn.onclick = () => { on = !on; try { localStorage.setItem("rm-tslmap", on ? "1" : "0"); } catch {} apply(); };
+  const demo = document.getElementById("demoBtn"); if (demo) demo.addEventListener("click", () => { if (on) { on = false; apply(); } });
+  window.rmReloadTsl = () => { if (on) load(); else box.innerHTML = ""; };
   apply();
 }
 </script>
